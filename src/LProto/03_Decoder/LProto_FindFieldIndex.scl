@@ -1,0 +1,78 @@
+FUNCTION "LProto_FindFieldIndex" : DInt
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    fieldNumber : DInt;
+    fieldCount : DInt;
+  END_VAR
+
+  VAR_OUTPUT
+    isFound : Bool;
+  END_VAR
+
+  VAR_IN_OUT
+    fields : Array[*] OF "LProto_typeField";
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempLastIdx : DInt;
+    tempIdx : DInt;
+    tempMatchedIdx : DInt;
+    tempIsFound : Bool;
+  END_VAR
+
+  VAR CONSTANT
+    ZERO_COUNT : DInt := 0;
+    BOUNDS_OFFSET : DInt := 1;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_FindFieldIndex
+    // Comment/Function:  Locates a field descriptor index by Protobuf tag
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      LProto_typeField
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and linear search
+    #tempLower := LOWER_BOUND(ARR := #fields, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #fields, DIM := 1);
+    #tempMatchedIdx := #tempLower;
+    #tempIsFound := FALSE;
+
+    IF (#fieldCount > #ZERO_COUNT) THEN
+      #tempLastIdx := #tempLower + #fieldCount - #BOUNDS_OFFSET;
+      IF (#tempLastIdx > #tempUpper) THEN
+        #tempLastIdx := #tempUpper;
+      END_IF;
+
+      FOR #tempIdx := #tempLower TO #tempLastIdx DO
+        IF (#fields[#tempIdx].fieldNumber = #fieldNumber) THEN
+          #tempMatchedIdx := #tempIdx;
+          #tempIsFound := TRUE;
+          EXIT;
+        END_IF;
+      END_FOR;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #isFound := #tempIsFound;
+    #LProto_FindFieldIndex := #tempMatchedIdx;
+  END_REGION
+END_FUNCTION

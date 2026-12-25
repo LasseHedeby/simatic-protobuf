@@ -1,0 +1,324 @@
+FUNCTION_BLOCK "LProto_DecodeMessage"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    execute : Bool;
+    startOffset : DInt := 0;
+    messageLength : DInt;
+    fieldCount : DInt;
+    allowUnknownFields : Bool := TRUE;
+    fieldsPerCycle : DInt := 16;
+  END_VAR
+
+  VAR_OUTPUT
+    done : Bool;
+    busy : Bool;
+    error : Bool;
+    status : Word := 16#7000;
+    decodedFieldCount : DInt;
+    unknownFieldCount : DInt;
+    diagnostics : "LProto_typeDiagnostics";
+  END_VAR
+
+  VAR_IN_OUT
+    buffer : Array[*] OF Byte;
+    fields : Array[*] OF "LProto_typeField";
+  END_VAR
+
+  VAR
+    instExecuteEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+    statStep : DInt := 0;
+    statDone : Bool;
+    statBusy : Bool;
+    statError : Bool;
+    statStatus : Word := 16#7000;
+    statDecodedCount : DInt;
+    statUnknownCount : DInt;
+    statDiagnostics : "LProto_typeDiagnostics";
+    statStartOffset : DInt;
+    statMessageLength : DInt;
+    statFieldCount : DInt;
+    statAllowUnknown : Bool;
+    statFieldsPerCycle : DInt;
+    statResetIdx : DInt;
+    statResetRemaining : DInt;
+    statReadIdx : DInt;
+    statEndIdx : DInt;
+  END_VAR
+
+  VAR_TEMP
+    tempStartRequest : Bool;
+    tempResetIdleOutputs : Bool;
+    tempBufLower : DInt;
+    tempBufUpper : DInt;
+    tempFieldLower : DInt;
+    tempFieldUpper : DInt;
+    tempMaxFields : DInt;
+    tempIsBufValid : Bool;
+    tempIsFieldValid : Bool;
+    tempIsBatchValid : Bool;
+    tempBatchSize : DInt;
+    tempBatchIdx : DInt;
+    tempWasDecoded : Bool;
+    tempWasUnknown : Bool;
+    tempFieldStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STEP_IDLE : DInt := 0;
+    STEP_VALIDATE : DInt := 1000;
+    STEP_RESET_FIELDS : DInt := 1010;
+    STEP_DECODE_BATCH : DInt := 2000;
+    STEP_DONE : DInt := 50000;
+    STEP_ERR_GENERIC : DInt := 60000;
+    STEP_ERR_PARAMETER : DInt := 60100;
+    STEP_ERR_DECODING : DInt := 60200;
+    STATUS_EXECUTION_OK : Word := 16#0000;
+    STATUS_NO_CALL : Word := 16#7000;
+    STATUS_FIRST_CALL : Word := 16#7001;
+    STATUS_SUBSEQUENT_CALL : Word := 16#7002;
+    ERR_INVALID_PARAMETER : Word := 16#8200;
+    ERR_UNDEFINED_STATE : Word := 16#8600;
+    SUBSTATUS_NONE : DWord := 16#0000_0000;
+    ZERO_DINT : DInt := 0;
+    ZERO_LINT : LInt := 0;
+    ZERO_ULINT : ULInt := 0;
+    ZERO_REAL : Real := 0.0;
+    ZERO_LREAL : LReal := 0.0;
+    MIN_FIELDS_PER_CYCLE : DInt := 1;
+    FIRST_ITEM : DInt := 1;
+    INDEX_STEP : DInt := 1;
+    BOUNDS_OFFSET : DInt := 1;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_DecodeMessage
+    // Comment/Function:  PLCopen single-shot Protobuf (proto3) message decoder
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      OB1 / cyclic call; use startOffset for sub-messages
+    // Requirements:      LProto_typeDiagnostics, LProto_typeField, LProto_DecodeField
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Edge detection and initialization
+    // Called unconditionally every scan so trigger re-arms cleanly (CC015)
+    #instExecuteEdge(CLK := #execute);
+
+    #tempStartRequest := #instExecuteEdge.Q
+      AND NOT #statBusy;
+    #tempResetIdleOutputs := NOT #execute
+      AND NOT #statBusy;
+    #tempBufLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempBufUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempFieldLower := LOWER_BOUND(ARR := #fields, DIM := 1);
+    #tempFieldUpper := UPPER_BOUND(ARR := #fields, DIM := 1);
+    #tempWasDecoded := FALSE;
+    #tempWasUnknown := FALSE;
+    #tempFieldStatus := #STATUS_EXECUTION_OK;
+  END_REGION
+
+  REGION State machine
+    // Single authoritative state-mutation block (CC025)
+    CASE #statStep OF
+      #STEP_IDLE:
+        REGION ===== 0-999: IDLE =====
+          IF #tempStartRequest THEN
+            // Latch inputs and reset diagnostics on each new command (PLC-DA012)
+            #statDone := FALSE;
+            #statBusy := TRUE;
+            #statError := FALSE;
+            #statStatus := #STATUS_FIRST_CALL;
+            #statDecodedCount := #ZERO_DINT;
+            #statUnknownCount := #ZERO_DINT;
+            #statDiagnostics.status := #STATUS_NO_CALL;
+            #statDiagnostics.subfunctionStatus := #SUBSTATUS_NONE;
+            #statDiagnostics.stateNumber := #STEP_IDLE;
+            #statStartOffset := #startOffset;
+            #statMessageLength := #messageLength;
+            #statFieldCount := #fieldCount;
+            #statAllowUnknown := #allowUnknownFields;
+            #statFieldsPerCycle := #fieldsPerCycle;
+            #statStep := #STEP_VALIDATE;
+          ELSIF #tempResetIdleOutputs THEN
+            #statDone := FALSE;
+            #statError := FALSE;
+            #statStatus := #STATUS_NO_CALL;
+          END_IF;
+        END_REGION
+
+      #STEP_VALIDATE:
+        REGION ===== 1000-1999: VALIDATION AND RESET =====
+          #statStatus := #STATUS_SUBSEQUENT_CALL;
+          #tempMaxFields := (#tempFieldUpper - #tempFieldLower) + #BOUNDS_OFFSET;
+          #tempIsFieldValid := (#statFieldCount >= #ZERO_DINT)
+            AND (#statFieldCount <= #tempMaxFields);
+          #tempIsBatchValid := (#statFieldsPerCycle >= #MIN_FIELDS_PER_CYCLE);
+
+          IF (#statMessageLength = #ZERO_DINT) THEN
+            #tempIsBufValid := TRUE;
+          ELSE
+            #tempIsBufValid := (#statMessageLength > #ZERO_DINT)
+              AND (#statStartOffset >= #tempBufLower)
+              AND (#statStartOffset <= (#tempBufUpper - #statMessageLength + #BOUNDS_OFFSET));
+          END_IF;
+
+          IF NOT #tempIsBufValid
+            OR NOT #tempIsFieldValid
+            OR NOT #tempIsBatchValid
+          THEN
+            #statDiagnostics.stateNumber := #statStep;
+            #statStep := #STEP_ERR_PARAMETER;
+          ELSE
+            #statResetIdx := #tempFieldLower;
+            #statResetRemaining := #statFieldCount;
+            #statReadIdx := #statStartOffset;
+            #statEndIdx := #statStartOffset + #statMessageLength - #BOUNDS_OFFSET;
+            IF (#statFieldCount > #ZERO_DINT) THEN
+              #statStep := #STEP_RESET_FIELDS;
+            ELSIF (#statMessageLength = #ZERO_DINT) THEN
+              #statStep := #STEP_DONE;
+            ELSE
+              #statStep := #STEP_DECODE_BATCH;
+            END_IF;
+          END_IF;
+        END_REGION
+
+      #STEP_RESET_FIELDS:
+        #statStatus := #STATUS_SUBSEQUENT_CALL;
+        IF (#statResetRemaining < #statFieldsPerCycle) THEN
+          #tempBatchSize := #statResetRemaining;
+        ELSE
+          #tempBatchSize := #statFieldsPerCycle;
+        END_IF;
+
+        FOR #tempBatchIdx := #FIRST_ITEM TO #tempBatchSize DO
+          IF (#statResetIdx < #tempFieldLower)
+            OR (#statResetIdx > #tempFieldUpper)
+          THEN
+            #tempFieldStatus := #ERR_INVALID_PARAMETER;
+            EXIT;
+          END_IF;
+
+          // Clear previous decoded values to proto3 defaults before parsing
+          #fields[#statResetIdx].isPresent := FALSE;
+          #fields[#statResetIdx].int64Value := #ZERO_LINT;
+          #fields[#statResetIdx].uint64Value := #ZERO_ULINT;
+          #fields[#statResetIdx].boolValue := FALSE;
+          #fields[#statResetIdx].realValue := #ZERO_REAL;
+          #fields[#statResetIdx].lrealValue := #ZERO_LREAL;
+          #fields[#statResetIdx].stringValue := '';
+          #fields[#statResetIdx].bytesOffset := #ZERO_DINT;
+          #fields[#statResetIdx].bytesLength := #ZERO_DINT;
+
+          #statResetIdx := #statResetIdx + #INDEX_STEP;
+          #statResetRemaining := #statResetRemaining - #INDEX_STEP;
+        END_FOR;
+
+        IF (#tempFieldStatus <> #STATUS_EXECUTION_OK) THEN
+          #statDiagnostics.stateNumber := #statStep;
+          #statStep := #STEP_ERR_PARAMETER;
+        ELSIF (#statResetRemaining <= #ZERO_DINT) THEN
+          IF (#statMessageLength = #ZERO_DINT) THEN
+            #statStep := #STEP_DONE;
+          ELSE
+            #statStep := #STEP_DECODE_BATCH;
+          END_IF;
+        END_IF;
+
+      #STEP_DECODE_BATCH:
+        REGION ===== 2000-2999: FIELD DECODING =====
+          #statStatus := #STATUS_SUBSEQUENT_CALL;
+
+          FOR #tempBatchIdx := #FIRST_ITEM TO #statFieldsPerCycle DO
+            IF (#statReadIdx > #statEndIdx) THEN
+              EXIT;
+            END_IF;
+
+            #tempFieldStatus := "LProto_DecodeField"(fieldCount := #statFieldCount,
+                                                     endIndex := #statEndIdx,
+                                                     allowUnknownFields := #statAllowUnknown,
+                                                     wasDecoded => #tempWasDecoded,
+                                                     wasUnknown => #tempWasUnknown,
+                                                     readIndex := #statReadIdx,
+                                                     buffer := #buffer,
+                                                     fields := #fields);
+            IF (#tempFieldStatus <> #STATUS_EXECUTION_OK) THEN
+              EXIT;
+            END_IF;
+
+            IF #tempWasDecoded THEN
+              #statDecodedCount := #statDecodedCount + #INDEX_STEP;
+            ELSIF #tempWasUnknown THEN
+              #statUnknownCount := #statUnknownCount + #INDEX_STEP;
+            END_IF;
+          END_FOR;
+
+          IF (#tempFieldStatus <> #STATUS_EXECUTION_OK) THEN
+            #statDiagnostics.status := #tempFieldStatus;
+            #statDiagnostics.subfunctionStatus := WORD_TO_DWORD(#tempFieldStatus);
+            #statDiagnostics.stateNumber := #statStep;
+            #statStep := #STEP_ERR_DECODING;
+          ELSIF (#statReadIdx > #statEndIdx) THEN
+            #statStep := #STEP_DONE;
+          END_IF;
+        END_REGION
+
+      #STEP_DONE:
+        REGION ===== 50000: DONE =====
+          #statBusy := FALSE;
+          #statDone := TRUE;
+          #statStatus := #STATUS_EXECUTION_OK;
+          #statStep := #STEP_IDLE;
+        END_REGION
+
+      #STEP_ERR_PARAMETER:
+        REGION ===== 60000-65000: ERROR HANDLING =====
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #ERR_INVALID_PARAMETER;
+          #statDiagnostics.status := #ERR_INVALID_PARAMETER;
+          #statStep := #STEP_IDLE;
+        END_REGION
+
+      #STEP_ERR_DECODING:
+        #statBusy := FALSE;
+        #statError := TRUE;
+        #statStatus := #statDiagnostics.status;
+        #statStep := #STEP_IDLE;
+
+      #STEP_ERR_GENERIC:
+        #statBusy := FALSE;
+        #statError := TRUE;
+        #statStatus := #ERR_UNDEFINED_STATE;
+        #statDiagnostics.status := #ERR_UNDEFINED_STATE;
+        #statDiagnostics.stateNumber := #statStep;
+        #statStep := #STEP_IDLE;
+
+      ELSE
+        #statStep := #STEP_ERR_GENERIC;
+    END_CASE;
+  END_REGION
+
+  REGION Output mapping
+    // Single authoritative write per output parameter (PLC-DA008, CC016)
+    #done := #statDone;
+    #busy := #statBusy;
+    #error := #statError;
+    #status := #statStatus;
+    #decodedFieldCount := #statDecodedCount;
+    #unknownFieldCount := #statUnknownCount;
+    #diagnostics := #statDiagnostics;
+  END_REGION
+END_FUNCTION_BLOCK

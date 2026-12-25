@@ -1,0 +1,8 @@
+TYPE "LProto_typeDiagnostics"
+VERSION : 0.1
+  STRUCT
+    status : Word;
+    subfunctionStatus : DWord;
+    stateNumber : DInt;
+  END_STRUCT;
+END_TYPE

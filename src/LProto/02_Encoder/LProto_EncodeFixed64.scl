@@ -1,0 +1,82 @@
+FUNCTION "LProto_EncodeFixed64" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    rawBits : LWord;
+  END_VAR
+
+  VAR_IN_OUT
+    writeIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempHasSpace : Bool;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_BUFFER_OVERFLOW : Word := 16#8204;
+    FIXED64_BYTE_COUNT : DInt := 8;
+    BOUNDS_OFFSET : DInt := 1;
+    BYTE_OFFSET_0 : DInt := 0;
+    BYTE_OFFSET_1 : DInt := 1;
+    BYTE_OFFSET_2 : DInt := 2;
+    BYTE_OFFSET_3 : DInt := 3;
+    BYTE_OFFSET_4 : DInt := 4;
+    BYTE_OFFSET_5 : DInt := 5;
+    BYTE_OFFSET_6 : DInt := 6;
+    BYTE_OFFSET_7 : DInt := 7;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_EncodeFixed64
+    // Comment/Function:  Appends a 64-bit value in little-endian wire order
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Boundary validation and encoding
+    #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempHasSpace := (#writeIndex >= #tempLower)
+      AND (#writeIndex <= (#tempUpper - #FIXED64_BYTE_COUNT + #BOUNDS_OFFSET));
+
+    IF #tempHasSpace THEN
+      // Slice order %B0..%B7 directly emits Protobuf little-endian byte order
+      #buffer[#writeIndex + #BYTE_OFFSET_0] := #rawBits.%B0;
+      #buffer[#writeIndex + #BYTE_OFFSET_1] := #rawBits.%B1;
+      #buffer[#writeIndex + #BYTE_OFFSET_2] := #rawBits.%B2;
+      #buffer[#writeIndex + #BYTE_OFFSET_3] := #rawBits.%B3;
+      #buffer[#writeIndex + #BYTE_OFFSET_4] := #rawBits.%B4;
+      #buffer[#writeIndex + #BYTE_OFFSET_5] := #rawBits.%B5;
+      #buffer[#writeIndex + #BYTE_OFFSET_6] := #rawBits.%B6;
+      #buffer[#writeIndex + #BYTE_OFFSET_7] := #rawBits.%B7;
+      #writeIndex := #writeIndex + #FIXED64_BYTE_COUNT;
+      #tempStatus := #STATUS_OK;
+    ELSE
+      #tempStatus := #ERR_BUFFER_OVERFLOW;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #LProto_EncodeFixed64 := #tempStatus;
+  END_REGION
+END_FUNCTION

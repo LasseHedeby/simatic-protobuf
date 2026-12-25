@@ -1,0 +1,53 @@
+FUNCTION "LProto_ConvertZigZag" : LWord
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    value : LInt;
+  END_VAR
+
+  VAR_TEMP
+    tempShifted : LWord;
+    tempResult : LWord;
+  END_VAR
+
+  VAR CONSTANT
+    ZERO_LINT : LInt := 0;
+    ZIGZAG_SHIFT : USInt := 1;
+    LWORD_ALL_ONES : LWord := 16#FFFF_FFFF_FFFF_FFFF;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_ConvertZigZag
+    // Comment/Function:  Maps signed 64-bit integer to Protobuf ZigZag bits
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION ZigZag conversion
+    // SCL SHR is logical rather than arithmetic; branch on sign to avoid overflow
+    #tempShifted := SHL(IN := LINT_TO_LWORD(#value), N := #ZIGZAG_SHIFT);
+    IF (#value < #ZERO_LINT) THEN
+      #tempResult := #tempShifted XOR #LWORD_ALL_ONES;
+    ELSE
+      #tempResult := #tempShifted;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #LProto_ConvertZigZag := #tempResult;
+  END_REGION
+END_FUNCTION

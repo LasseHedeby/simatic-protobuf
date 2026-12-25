@@ -1,0 +1,52 @@
+FUNCTION "LProto_ConvertUnZigZag" : LInt
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    rawBits : LWord;
+  END_VAR
+
+  VAR_TEMP
+    tempShifted : LWord;
+    tempResult : LInt;
+  END_VAR
+
+  VAR CONSTANT
+    ZIGZAG_SHIFT : USInt := 1;
+    LWORD_ALL_ONES : LWord := 16#FFFF_FFFF_FFFF_FFFF;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_ConvertUnZigZag
+    // Comment/Function:  Decodes Protobuf ZigZag bits back to signed LInt
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION UnZigZag conversion
+    // Odd ZigZag values (%X0 = TRUE) represent negative numbers: (u >> 1) XOR -1
+    #tempShifted := SHR(IN := #rawBits, N := #ZIGZAG_SHIFT);
+    IF #rawBits.%X0 THEN
+      #tempResult := LWORD_TO_LINT(#tempShifted XOR #LWORD_ALL_ONES);
+    ELSE
+      #tempResult := LWORD_TO_LINT(#tempShifted);
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #LProto_ConvertUnZigZag := #tempResult;
+  END_REGION
+END_FUNCTION

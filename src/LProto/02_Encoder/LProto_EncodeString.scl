@@ -1,0 +1,88 @@
+FUNCTION "LProto_EncodeString" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    text : String[64];
+  END_VAR
+
+  VAR_IN_OUT
+    writeIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempStartIdx : DInt;
+    tempTextLen : DInt;
+    tempCharIdx : DInt;
+    tempHasSpace : Bool;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_BUFFER_OVERFLOW : Word := 16#8204;
+    ZERO_LENGTH : DInt := 0;
+    STRING_FIRST_INDEX : DInt := 1;
+    BOUNDS_OFFSET : DInt := 1;
+    INDEX_STEP : DInt := 1;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_EncodeString
+    // Comment/Function:  Appends a length-delimited ASCII/UTF-8 string field
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC; assumes 7-bit ASCII (valid UTF-8 subset)
+    // Requirements:      LProto_EncodeVarint
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and length prefix
+    #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempStartIdx := #writeIndex;
+    #tempTextLen := INT_TO_DINT(LEN(#text));
+
+    #tempStatus := "LProto_EncodeVarint"(rawBits := ULINT_TO_LWORD(DINT_TO_ULINT(#tempTextLen)),
+                                         writeIndex := #writeIndex,
+                                         buffer := #buffer);
+  END_REGION
+
+  REGION Payload copy
+    IF (#tempStatus = #STATUS_OK)
+      AND (#tempTextLen > #ZERO_LENGTH)
+    THEN
+      #tempHasSpace := (#writeIndex >= #tempLower)
+        AND (#writeIndex <= (#tempUpper - #tempTextLen + #BOUNDS_OFFSET));
+      IF #tempHasSpace THEN
+        FOR #tempCharIdx := #STRING_FIRST_INDEX TO #tempTextLen DO
+          #buffer[#writeIndex] := CHAR_TO_BYTE(#text[#tempCharIdx]);
+          #writeIndex := #writeIndex + #INDEX_STEP;
+        END_FOR;
+      ELSE
+        #tempStatus := #ERR_BUFFER_OVERFLOW;
+      END_IF;
+    END_IF;
+
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #writeIndex := #tempStartIdx;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #LProto_EncodeString := #tempStatus;
+  END_REGION
+END_FUNCTION

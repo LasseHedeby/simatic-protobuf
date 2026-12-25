@@ -1,0 +1,103 @@
+FUNCTION "LProto_EncodeVarint" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    rawBits : LWord;
+  END_VAR
+
+  VAR_IN_OUT
+    writeIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempStartIdx : DInt;
+    tempIterations : DInt;
+    tempWork : LWord;
+    tempByte : Byte;
+    tempHasMore : Bool;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_BUFFER_OVERFLOW : Word := 16#8204;
+    ERR_VARINT_LIMIT : Word := 16#8601;
+    MAX_VARINT_BYTES : DInt := 10; // 64-bit Base-128 varint requires at most 10 bytes
+    VARINT_DATA_BITS : USInt := 7;
+    INDEX_STEP : DInt := 1;
+    ZERO_COUNT : DInt := 0;
+    LWORD_ZERO : LWord := 16#0000_0000_0000_0000;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_EncodeVarint
+    // Comment/Function:  Appends a 64-bit Base-128 varint to a byte buffer
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization
+    #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempStartIdx := #writeIndex;
+    #tempIterations := #ZERO_COUNT;
+    #tempWork := #rawBits;
+    #tempHasMore := FALSE;
+    #tempStatus := #STATUS_OK;
+  END_REGION
+
+  REGION Varint encoding
+    // Bounded loop prevents watchdog faults; MSB (%X7) marks continuation bytes
+    REPEAT
+      IF (#writeIndex < #tempLower)
+        OR (#writeIndex > #tempUpper)
+      THEN
+        #tempStatus := #ERR_BUFFER_OVERFLOW;
+        EXIT;
+      END_IF;
+
+      #tempByte := #tempWork.%B0;
+      #tempWork := SHR(IN := #tempWork, N := #VARINT_DATA_BITS);
+      #tempHasMore := (#tempWork <> #LWORD_ZERO);
+      #tempByte.%X7 := #tempHasMore;
+
+      #buffer[#writeIndex] := #tempByte;
+      #writeIndex := #writeIndex + #INDEX_STEP;
+      #tempIterations := #tempIterations + #INDEX_STEP;
+    UNTIL NOT #tempHasMore
+      OR (#tempIterations >= #MAX_VARINT_BYTES)
+    END_REPEAT;
+
+    IF (#tempStatus = #STATUS_OK)
+      AND #tempHasMore
+    THEN
+      #tempStatus := #ERR_VARINT_LIMIT;
+    END_IF;
+
+    // Roll back write pointer on failure so partial varints are not exposed
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #writeIndex := #tempStartIdx;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #LProto_EncodeVarint := #tempStatus;
+  END_REGION
+END_FUNCTION

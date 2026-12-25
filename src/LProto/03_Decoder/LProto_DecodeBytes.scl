@@ -1,0 +1,110 @@
+FUNCTION "LProto_DecodeBytes" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    endIndex : DInt;
+  END_VAR
+
+  VAR_OUTPUT
+    bytesOffset : DInt;
+    bytesLength : DInt;
+  END_VAR
+
+  VAR_IN_OUT
+    readIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempStartIdx : DInt;
+    tempLenBits : LWord;
+    tempLenUnsigned : ULInt;
+    tempByteLen : DInt;
+    tempOffset : DInt;
+    tempHasBytes : Bool;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_TRUNCATED_MESSAGE : Word := 16#8401;
+    MAX_DINT_ULINT : ULInt := 2147483647;
+    ZERO_DINT : DInt := 0;
+    BOUNDS_OFFSET : DInt := 1;
+    LWORD_ZERO : LWord := 16#0000_0000_0000_0000;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_DecodeBytes
+    // Comment/Function:  Decodes a length-delimited slice (zero-copy offset/len)
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      LProto_DecodeVarint
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and length prefix
+    #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempStartIdx := #readIndex;
+    #tempLenBits := #LWORD_ZERO;
+    #tempOffset := #ZERO_DINT;
+    #tempByteLen := #ZERO_DINT;
+
+    #tempStatus := "LProto_DecodeVarint"(endIndex := #endIndex,
+                                         rawBits => #tempLenBits,
+                                         readIndex := #readIndex,
+                                         buffer := #buffer);
+  END_REGION
+
+  REGION Slice validation
+    IF (#tempStatus = #STATUS_OK) THEN
+      #tempLenUnsigned := LWORD_TO_ULINT(#tempLenBits);
+      IF (#tempLenUnsigned > #MAX_DINT_ULINT) THEN
+        #tempStatus := #ERR_TRUNCATED_MESSAGE;
+      ELSE
+        #tempByteLen := ULINT_TO_DINT(#tempLenUnsigned);
+        #tempOffset := #readIndex;
+      END_IF;
+    END_IF;
+
+    IF (#tempStatus = #STATUS_OK)
+      AND (#tempByteLen > #ZERO_DINT)
+    THEN
+      #tempHasBytes := (#readIndex >= #tempLower)
+        AND (#endIndex <= #tempUpper)
+        AND (#readIndex <= (#endIndex - #tempByteLen + #BOUNDS_OFFSET));
+      IF #tempHasBytes THEN
+        #readIndex := #readIndex + #tempByteLen;
+      ELSE
+        #tempStatus := #ERR_TRUNCATED_MESSAGE;
+      END_IF;
+    END_IF;
+
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #readIndex := #tempStartIdx;
+      #tempOffset := #ZERO_DINT;
+      #tempByteLen := #ZERO_DINT;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #bytesOffset := #tempOffset;
+    #bytesLength := #tempByteLen;
+    #LProto_DecodeBytes := #tempStatus;
+  END_REGION
+END_FUNCTION

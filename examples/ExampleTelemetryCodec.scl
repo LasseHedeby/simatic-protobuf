@@ -1,0 +1,350 @@
+FUNCTION_BLOCK "ExampleTelemetryCodec"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    execute : Bool;
+    timestampMs : ULInt;
+    stationId : String[64];
+    temperatureC : Real;
+    isSensorValid : Bool;
+    deltaCounts : LInt;
+  END_VAR
+
+  VAR_OUTPUT
+    done : Bool;
+    busy : Bool;
+    error : Bool;
+    status : Word := 16#7000;
+    encodedLength : DInt;
+    decodedTimestamp : ULInt;
+    decodedStation : String[64];
+    decodedTempC : Real;
+    decodedSensorOk : Bool;
+    decodedDelta : LInt;
+    hasReading : Bool;
+    diagnostics : "LProto_typeDiagnostics";
+  END_VAR
+
+  VAR
+    instExecuteEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+    instChildEncoder : "LProto_EncodeMessage";
+    instParentEncoder : "LProto_EncodeMessage";
+    instParentDecoder : "LProto_DecodeMessage";
+    instChildDecoder : "LProto_DecodeMessage";
+    statStep : DInt := 0;
+    statDone : Bool;
+    statBusy : Bool;
+    statError : Bool;
+    statStatus : Word := 16#7000;
+    statEncodedLen : DInt;
+    statDiagnostics : "LProto_typeDiagnostics";
+    statTxChildFields : Array[0..2] OF "LProto_typeField";
+    statTxParentFields : Array[0..3] OF "LProto_typeField";
+    statRxParentFields : Array[0..3] OF "LProto_typeField";
+    statRxChildFields : Array[0..2] OF "LProto_typeField";
+    statPayloadBuf : Array[0..127] OF Byte;
+    statWireBuf : Array[0..255] OF Byte;
+    statDummyBuf : Array[0..0] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempStartReq : Bool;
+    tempResetIdle : Bool;
+    tempRunChildEnc : Bool;
+    tempRunParentEnc : Bool;
+    tempRunParentDec : Bool;
+    tempRunChildDec : Bool;
+  END_VAR
+
+  VAR CONSTANT
+    STEP_IDLE : DInt := 0;
+    STEP_ENCODE_CHILD : DInt := 1000;
+    STEP_ENCODE_PARENT : DInt := 1010;
+    STEP_DECODE_PARENT : DInt := 2000;
+    STEP_DECODE_CHILD : DInt := 2010;
+    STEP_DONE : DInt := 50000;
+    STEP_ERR_GENERIC : DInt := 60000;
+    STEP_ERR_SUBFUNC : DInt := 60100;
+    STATUS_OK : Word := 16#0000;
+    STATUS_NO_CALL : Word := 16#7000;
+    STATUS_FIRST_CALL : Word := 16#7001;
+    STATUS_SUBSEQUENT : Word := 16#7002;
+    ERR_UNDEFINED_STATE : Word := 16#8600;
+    SUBSTATUS_NONE : DWord := 16#0000_0000;
+    FIELD_SINT64 : USInt := 3;
+    FIELD_UINT64 : USInt := 2;
+    FIELD_BOOL : USInt := 4;
+    FIELD_FLOAT : USInt := 5;
+    FIELD_STRING : USInt := 7;
+    FIELD_BYTES : USInt := 8;
+    FIELD_MESSAGE : USInt := 9;
+    CHILD_FIELD_COUNT : DInt := 3;
+    PARENT_FIELD_COUNT : DInt := 4;
+    IDX_CHILD_TEMP : DInt := 0;
+    IDX_CHILD_VALID : DInt := 1;
+    IDX_CHILD_DELTA : DInt := 2;
+    IDX_PARENT_TIME : DInt := 0;
+    IDX_PARENT_STATION : DInt := 1;
+    IDX_PARENT_READING : DInt := 2;
+    IDX_PARENT_CRC : DInt := 3;
+    TAG_CHILD_TEMP : DInt := 1;
+    TAG_CHILD_VALID : DInt := 2;
+    TAG_CHILD_DELTA : DInt := 3;
+    TAG_PARENT_TIME : DInt := 1;
+    TAG_PARENT_STATION : DInt := 2;
+    TAG_PARENT_READING : DInt := 3;
+    TAG_PARENT_CRC : DInt := 4;
+    ZERO_OFFSET : DInt := 0;
+    CRC_OFFSET : DInt := 120;
+    CRC_LENGTH : DInt := 2;
+    CRC_BYTE_0_IDX : DInt := 120;
+    CRC_BYTE_1_IDX : DInt := 121;
+    CRC_SAMPLE_HIGH : Byte := 16#A5;
+    CRC_SAMPLE_LOW : Byte := 16#5A;
+    ZERO_LENGTH : DInt := 0;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             ExampleTelemetryCodec
+    // Comment/Function:  Standalone demo of nested sub-message encode & decode
+    // Library/Family:    Examples (standalone usage example per PLC-NF004)
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      OB1 / cyclic call
+    // Requirements:      LProto library (01_Types, 02_Encoder, 03_Decoder)
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial example
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Edge detection and initialization
+    // Called unconditionally every scan (CC015)
+    #instExecuteEdge(CLK := #execute);
+
+    #tempStartReq := #instExecuteEdge.Q
+      AND NOT #statBusy;
+    #tempResetIdle := NOT #execute
+      AND NOT #statBusy;
+    #tempRunChildEnc := FALSE;
+    #tempRunParentEnc := FALSE;
+    #tempRunParentDec := FALSE;
+    #tempRunChildDec := FALSE;
+  END_REGION
+
+  REGION State machine
+    CASE #statStep OF
+      #STEP_IDLE:
+        REGION ===== 0-999: IDLE =====
+          IF #tempStartReq THEN
+            #statDone := FALSE;
+            #statBusy := TRUE;
+            #statError := FALSE;
+            #statStatus := #STATUS_FIRST_CALL;
+            #statEncodedLen := #ZERO_LENGTH;
+            #statDiagnostics.status := #STATUS_NO_CALL;
+            #statDiagnostics.subfunctionStatus := #SUBSTATUS_NONE;
+            #statDiagnostics.stateNumber := #STEP_IDLE;
+
+            // Populate child SensorReading fields
+            #statTxChildFields[#IDX_CHILD_TEMP].fieldNumber := #TAG_CHILD_TEMP;
+            #statTxChildFields[#IDX_CHILD_TEMP].fieldType := #FIELD_FLOAT;
+            #statTxChildFields[#IDX_CHILD_TEMP].realValue := #temperatureC;
+
+            #statTxChildFields[#IDX_CHILD_VALID].fieldNumber := #TAG_CHILD_VALID;
+            #statTxChildFields[#IDX_CHILD_VALID].fieldType := #FIELD_BOOL;
+            #statTxChildFields[#IDX_CHILD_VALID].boolValue := #isSensorValid;
+
+            #statTxChildFields[#IDX_CHILD_DELTA].fieldNumber := #TAG_CHILD_DELTA;
+            #statTxChildFields[#IDX_CHILD_DELTA].fieldType := #FIELD_SINT64;
+            #statTxChildFields[#IDX_CHILD_DELTA].int64Value := #deltaCounts;
+
+            // Populate sample raw_crc bytes in payloadBuffer at fixed offset
+            #statPayloadBuf[#CRC_BYTE_0_IDX] := #CRC_SAMPLE_HIGH;
+            #statPayloadBuf[#CRC_BYTE_1_IDX] := #CRC_SAMPLE_LOW;
+
+            // Configure decoder schema tables
+            #statRxParentFields[#IDX_PARENT_TIME].fieldNumber := #TAG_PARENT_TIME;
+            #statRxParentFields[#IDX_PARENT_TIME].fieldType := #FIELD_UINT64;
+            #statRxParentFields[#IDX_PARENT_STATION].fieldNumber := #TAG_PARENT_STATION;
+            #statRxParentFields[#IDX_PARENT_STATION].fieldType := #FIELD_STRING;
+            #statRxParentFields[#IDX_PARENT_READING].fieldNumber := #TAG_PARENT_READING;
+            #statRxParentFields[#IDX_PARENT_READING].fieldType := #FIELD_MESSAGE;
+            #statRxParentFields[#IDX_PARENT_CRC].fieldNumber := #TAG_PARENT_CRC;
+            #statRxParentFields[#IDX_PARENT_CRC].fieldType := #FIELD_BYTES;
+
+            #statRxChildFields[#IDX_CHILD_TEMP].fieldNumber := #TAG_CHILD_TEMP;
+            #statRxChildFields[#IDX_CHILD_TEMP].fieldType := #FIELD_FLOAT;
+            #statRxChildFields[#IDX_CHILD_VALID].fieldNumber := #TAG_CHILD_VALID;
+            #statRxChildFields[#IDX_CHILD_VALID].fieldType := #FIELD_BOOL;
+            #statRxChildFields[#IDX_CHILD_DELTA].fieldNumber := #TAG_CHILD_DELTA;
+            #statRxChildFields[#IDX_CHILD_DELTA].fieldType := #FIELD_SINT64;
+
+            #statStep := #STEP_ENCODE_CHILD;
+          ELSIF #tempResetIdle THEN
+            #statDone := FALSE;
+            #statError := FALSE;
+            #statStatus := #STATUS_NO_CALL;
+          END_IF;
+        END_REGION
+
+      #STEP_ENCODE_CHILD:
+        REGION ===== 1000-1999: BOTTOM-UP ENCODING =====
+          #statStatus := #STATUS_SUBSEQUENT;
+          #tempRunChildEnc := TRUE;
+
+          IF #instChildEncoder.done THEN
+            #statTxParentFields[#IDX_PARENT_TIME].fieldNumber := #TAG_PARENT_TIME;
+            #statTxParentFields[#IDX_PARENT_TIME].fieldType := #FIELD_UINT64;
+            #statTxParentFields[#IDX_PARENT_TIME].uint64Value := #timestampMs;
+
+            #statTxParentFields[#IDX_PARENT_STATION].fieldNumber := #TAG_PARENT_STATION;
+            #statTxParentFields[#IDX_PARENT_STATION].fieldType := #FIELD_STRING;
+            #statTxParentFields[#IDX_PARENT_STATION].stringValue := #stationId;
+
+            #statTxParentFields[#IDX_PARENT_READING].fieldNumber := #TAG_PARENT_READING;
+            #statTxParentFields[#IDX_PARENT_READING].fieldType := #FIELD_MESSAGE;
+            #statTxParentFields[#IDX_PARENT_READING].isPresent := TRUE;
+            #statTxParentFields[#IDX_PARENT_READING].bytesOffset := #ZERO_OFFSET;
+            #statTxParentFields[#IDX_PARENT_READING].bytesLength := #instChildEncoder.encodedLength;
+
+            #statTxParentFields[#IDX_PARENT_CRC].fieldNumber := #TAG_PARENT_CRC;
+            #statTxParentFields[#IDX_PARENT_CRC].fieldType := #FIELD_BYTES;
+            #statTxParentFields[#IDX_PARENT_CRC].bytesOffset := #CRC_OFFSET;
+            #statTxParentFields[#IDX_PARENT_CRC].bytesLength := #CRC_LENGTH;
+
+            #statStep := #STEP_ENCODE_PARENT;
+          ELSIF #instChildEncoder.error THEN
+            #statDiagnostics := #instChildEncoder.diagnostics;
+            #statStep := #STEP_ERR_SUBFUNC;
+          END_IF;
+        END_REGION
+
+      #STEP_ENCODE_PARENT:
+        #statStatus := #STATUS_SUBSEQUENT;
+        #tempRunParentEnc := TRUE;
+
+        IF #instParentEncoder.done THEN
+          #statEncodedLen := #instParentEncoder.encodedLength;
+          #statStep := #STEP_DECODE_PARENT;
+        ELSIF #instParentEncoder.error THEN
+          #statDiagnostics := #instParentEncoder.diagnostics;
+          #statStep := #STEP_ERR_SUBFUNC;
+        END_IF;
+
+      #STEP_DECODE_PARENT:
+        REGION ===== 2000-2999: ZERO-COPY TOP-DOWN DECODING =====
+          #statStatus := #STATUS_SUBSEQUENT;
+          #tempRunParentDec := TRUE;
+
+          IF #instParentDecoder.done THEN
+            IF #statRxParentFields[#IDX_PARENT_READING].isPresent THEN
+              #statStep := #STEP_DECODE_CHILD;
+            ELSE
+              #statStep := #STEP_DONE;
+            END_IF;
+          ELSIF #instParentDecoder.error THEN
+            #statDiagnostics := #instParentDecoder.diagnostics;
+            #statStep := #STEP_ERR_SUBFUNC;
+          END_IF;
+        END_REGION
+
+      #STEP_DECODE_CHILD:
+        #statStatus := #STATUS_SUBSEQUENT;
+        #tempRunChildDec := TRUE;
+
+        IF #instChildDecoder.done THEN
+          #statStep := #STEP_DONE;
+        ELSIF #instChildDecoder.error THEN
+          #statDiagnostics := #instChildDecoder.diagnostics;
+          #statStep := #STEP_ERR_SUBFUNC;
+        END_IF;
+
+      #STEP_DONE:
+        REGION ===== 50000: DONE =====
+          #statBusy := FALSE;
+          #statDone := TRUE;
+          #statStatus := #STATUS_OK;
+          #statStep := #STEP_IDLE;
+        END_REGION
+
+      #STEP_ERR_SUBFUNC:
+        REGION ===== 60000-65000: ERROR HANDLING =====
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #statDiagnostics.status;
+          #statStep := #STEP_IDLE;
+        END_REGION
+
+      #STEP_ERR_GENERIC:
+        #statBusy := FALSE;
+        #statError := TRUE;
+        #statStatus := #ERR_UNDEFINED_STATE;
+        #statDiagnostics.status := #ERR_UNDEFINED_STATE;
+        #statDiagnostics.stateNumber := #statStep;
+        #statStep := #STEP_IDLE;
+
+      ELSE
+        #statStep := #STEP_ERR_GENERIC;
+    END_CASE;
+  END_REGION
+
+  REGION Sub-block calls
+    // Multi-instance codec FBs called unconditionally every scan so execute edges reset
+    #instChildEncoder(execute := #tempRunChildEnc,
+                      fieldCount := #CHILD_FIELD_COUNT,
+                      includeDefaults := FALSE,
+                      fieldsPerCycle := #CHILD_FIELD_COUNT,
+                      fields := #statTxChildFields,
+                      payloadBuffer := #statDummyBuf,
+                      buffer := #statPayloadBuf);
+
+    #instParentEncoder(execute := #tempRunParentEnc,
+                       fieldCount := #PARENT_FIELD_COUNT,
+                       includeDefaults := FALSE,
+                       fieldsPerCycle := #PARENT_FIELD_COUNT,
+                       fields := #statTxParentFields,
+                       payloadBuffer := #statPayloadBuf,
+                       buffer := #statWireBuf);
+
+    #instParentDecoder(execute := #tempRunParentDec,
+                       startOffset := #ZERO_OFFSET,
+                       messageLength := #statEncodedLen,
+                       fieldCount := #PARENT_FIELD_COUNT,
+                       allowUnknownFields := TRUE,
+                       fieldsPerCycle := #PARENT_FIELD_COUNT,
+                       buffer := #statWireBuf,
+                       fields := #statRxParentFields);
+
+    #instChildDecoder(execute := #tempRunChildDec,
+                      startOffset := #statRxParentFields[#IDX_PARENT_READING].bytesOffset,
+                      messageLength := #statRxParentFields[#IDX_PARENT_READING].bytesLength,
+                      fieldCount := #CHILD_FIELD_COUNT,
+                      allowUnknownFields := TRUE,
+                      fieldsPerCycle := #CHILD_FIELD_COUNT,
+                      buffer := #statWireBuf,
+                      fields := #statRxChildFields);
+  END_REGION
+
+  REGION Output mapping
+    #done := #statDone;
+    #busy := #statBusy;
+    #error := #statError;
+    #status := #statStatus;
+    #encodedLength := #statEncodedLen;
+    #decodedTimestamp := #statRxParentFields[#IDX_PARENT_TIME].uint64Value;
+    #decodedStation := #statRxParentFields[#IDX_PARENT_STATION].stringValue;
+    #decodedTempC := #statRxChildFields[#IDX_CHILD_TEMP].realValue;
+    #decodedSensorOk := #statRxChildFields[#IDX_CHILD_VALID].boolValue;
+    #decodedDelta := #statRxChildFields[#IDX_CHILD_DELTA].int64Value;
+    #hasReading := #statRxParentFields[#IDX_PARENT_READING].isPresent;
+    #diagnostics := #statDiagnostics;
+  END_REGION
+END_FUNCTION_BLOCK

@@ -1,0 +1,128 @@
+FUNCTION "LProto_DecodeVarint" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    endIndex : DInt;
+  END_VAR
+
+  VAR_OUTPUT
+    rawBits : LWord;
+  END_VAR
+
+  VAR_IN_OUT
+    readIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempStartIdx : DInt;
+    tempIterations : DInt;
+    tempShift : USInt;
+    tempByte : Byte;
+    tempPayload : Byte;
+    tempPart : LWord;
+    tempAccum : LWord;
+    tempHasMore : Bool;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_TRUNCATED_MESSAGE : Word := 16#8401;
+    ERR_MALFORMED_VARINT : Word := 16#8405;
+    MAX_VARINT_BYTES : DInt := 10;     // 64-bit Base-128 varint has at most 10 bytes
+    LAST_VARINT_INDEX : DInt := 9;     // 0-based index of the 10th varint byte
+    MAX_TENTH_BYTE_VAL : USInt := 1;   // Only bit 0 fits into bit 63 on the 10th byte
+    VARINT_DATA_BITS : USInt := 7;
+    INDEX_STEP : DInt := 1;
+    ZERO_COUNT : DInt := 0;
+    ZERO_SHIFT : USInt := 0;
+    LWORD_ZERO : LWord := 16#0000_0000_0000_0000;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_DecodeVarint
+    // Comment/Function:  Reads a 64-bit Base-128 varint from a byte buffer
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization
+    #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempStartIdx := #readIndex;
+    #tempIterations := #ZERO_COUNT;
+    #tempShift := #ZERO_SHIFT;
+    #tempAccum := #LWORD_ZERO;
+    #tempHasMore := FALSE;
+    #tempStatus := #STATUS_OK;
+
+    IF (#endIndex > #tempUpper) THEN
+      #tempStatus := #ERR_TRUNCATED_MESSAGE;
+    END_IF;
+  END_REGION
+
+  REGION Varint decoding
+    IF (#tempStatus = #STATUS_OK) THEN
+      REPEAT
+        IF (#readIndex < #tempLower)
+          OR (#readIndex > #endIndex)
+        THEN
+          #tempStatus := #ERR_TRUNCATED_MESSAGE;
+          EXIT;
+        END_IF;
+
+        #tempByte := #buffer[#readIndex];
+        #readIndex := #readIndex + #INDEX_STEP;
+        #tempHasMore := #tempByte.%X7;
+        #tempPayload := #tempByte;
+        #tempPayload.%X7 := FALSE;
+
+        // Reject > 64-bit varints so malformed wire streams cannot wrap silently
+        IF (#tempIterations = #LAST_VARINT_INDEX)
+          AND (
+            #tempHasMore
+            OR (BYTE_TO_USINT(#tempPayload) > #MAX_TENTH_BYTE_VAL)
+          )
+        THEN
+          #tempStatus := #ERR_MALFORMED_VARINT;
+          EXIT;
+        END_IF;
+
+        #tempPart := #LWORD_ZERO;
+        #tempPart.%B0 := #tempPayload;
+        #tempAccum := #tempAccum OR SHL(IN := #tempPart, N := #tempShift);
+        #tempShift := #tempShift + #VARINT_DATA_BITS;
+        #tempIterations := #tempIterations + #INDEX_STEP;
+      UNTIL NOT #tempHasMore
+        OR (#tempIterations >= #MAX_VARINT_BYTES)
+      END_REPEAT;
+    END_IF;
+
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #readIndex := #tempStartIdx;
+      #tempAccum := #LWORD_ZERO;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #rawBits := #tempAccum;
+    #LProto_DecodeVarint := #tempStatus;
+  END_REGION
+END_FUNCTION

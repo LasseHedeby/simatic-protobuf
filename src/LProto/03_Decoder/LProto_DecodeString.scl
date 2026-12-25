@@ -1,0 +1,100 @@
+FUNCTION "LProto_DecodeString" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    endIndex : DInt;
+  END_VAR
+
+  VAR_OUTPUT
+    text : String[64];
+  END_VAR
+
+  VAR_IN_OUT
+    readIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempStartIdx : DInt;
+    tempSliceOffset : DInt;
+    tempSliceLen : DInt;
+    tempCopyIdx : DInt;
+    tempChars : Array[0..63] OF Char;
+    tempText : String[64];
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_STRING_TOO_LONG : Word := 16#8404;
+    MAX_STRING_LENGTH : DInt := 64;
+    ZERO_DINT : DInt := 0;
+    BOUNDS_OFFSET : DInt := 1;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_DecodeString
+    // Comment/Function:  Decodes a length-delimited ASCII/UTF-8 String[64]
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC; assumes 7-bit ASCII (valid UTF-8 subset)
+    // Requirements:      LProto_DecodeBytes
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and slice decoding
+    #tempStartIdx := #readIndex;
+    #tempSliceOffset := #ZERO_DINT;
+    #tempSliceLen := #ZERO_DINT;
+    #tempText := '';
+
+    #tempStatus := "LProto_DecodeBytes"(endIndex := #endIndex,
+                                        bytesOffset => #tempSliceOffset,
+                                        bytesLength => #tempSliceLen,
+                                        readIndex := #readIndex,
+                                        buffer := #buffer);
+  END_REGION
+
+  REGION String materialization
+    IF (#tempStatus = #STATUS_OK)
+      AND (#tempSliceLen > #MAX_STRING_LENGTH)
+    THEN
+      #tempStatus := #ERR_STRING_TOO_LONG;
+    END_IF;
+
+    // Skip Chars_TO_Strg when length = 0 because Cnt := 0 copies until null/max
+    IF (#tempStatus = #STATUS_OK)
+      AND (#tempSliceLen > #ZERO_DINT)
+    THEN
+      FOR #tempCopyIdx := #ZERO_DINT TO (#tempSliceLen - #BOUNDS_OFFSET) DO
+        #tempChars[#tempCopyIdx] := BYTE_TO_CHAR(#buffer[#tempSliceOffset + #tempCopyIdx]);
+      END_FOR;
+
+      Chars_TO_Strg(Chars := #tempChars,
+                    pChars := #ZERO_DINT,
+                    Cnt := DINT_TO_UINT(#tempSliceLen),
+                    Strg => #tempText);
+    END_IF;
+
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #readIndex := #tempStartIdx;
+      #tempText := '';
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #text := #tempText;
+    #LProto_DecodeString := #tempStatus;
+  END_REGION
+END_FUNCTION

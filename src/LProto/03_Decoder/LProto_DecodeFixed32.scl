@@ -1,0 +1,83 @@
+FUNCTION "LProto_DecodeFixed32" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    endIndex : DInt;
+  END_VAR
+
+  VAR_OUTPUT
+    rawBits : DWord;
+  END_VAR
+
+  VAR_IN_OUT
+    readIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempHasBytes : Bool;
+    tempBits : DWord;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_TRUNCATED_MESSAGE : Word := 16#8401;
+    FIXED32_BYTE_COUNT : DInt := 4;
+    BOUNDS_OFFSET : DInt := 1;
+    BYTE_OFFSET_0 : DInt := 0;
+    BYTE_OFFSET_1 : DInt := 1;
+    BYTE_OFFSET_2 : DInt := 2;
+    BYTE_OFFSET_3 : DInt := 3;
+    DWORD_ZERO : DWord := 16#0000_0000;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_DecodeFixed32
+    // Comment/Function:  Reads a 32-bit little-endian value from wire buffer
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Boundary validation and decoding
+    #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempBits := #DWORD_ZERO;
+    #tempHasBytes := (#readIndex >= #tempLower)
+      AND (#endIndex <= #tempUpper)
+      AND (#readIndex <= (#endIndex - #FIXED32_BYTE_COUNT + #BOUNDS_OFFSET));
+
+    IF #tempHasBytes THEN
+      // Slice order %B0..%B3 reconstructs little-endian IEEE 754 / fixed32
+      #tempBits.%B0 := #buffer[#readIndex + #BYTE_OFFSET_0];
+      #tempBits.%B1 := #buffer[#readIndex + #BYTE_OFFSET_1];
+      #tempBits.%B2 := #buffer[#readIndex + #BYTE_OFFSET_2];
+      #tempBits.%B3 := #buffer[#readIndex + #BYTE_OFFSET_3];
+      #readIndex := #readIndex + #FIXED32_BYTE_COUNT;
+      #tempStatus := #STATUS_OK;
+    ELSE
+      #tempStatus := #ERR_TRUNCATED_MESSAGE;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #rawBits := #tempBits;
+    #LProto_DecodeFixed32 := #tempStatus;
+  END_REGION
+END_FUNCTION

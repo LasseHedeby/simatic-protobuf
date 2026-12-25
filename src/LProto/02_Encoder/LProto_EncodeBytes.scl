@@ -1,0 +1,107 @@
+FUNCTION "LProto_EncodeBytes" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    sourceOffset : DInt;
+    byteLength : DInt;
+  END_VAR
+
+  VAR_IN_OUT
+    sourceBuffer : Array[*] OF Byte;
+    writeIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempSrcLower : DInt;
+    tempSrcUpper : DInt;
+    tempDstLower : DInt;
+    tempDstUpper : DInt;
+    tempStartIdx : DInt;
+    tempCopyIdx : DInt;
+    tempSrcValid : Bool;
+    tempDstValid : Bool;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_BUFFER_OVERFLOW : Word := 16#8204;
+    ERR_INVALID_BYTES_LEN : Word := 16#8205;
+    ERR_SOURCE_BOUNDS : Word := 16#8206;
+    ZERO_LENGTH : DInt := 0;
+    BOUNDS_OFFSET : DInt := 1;
+    INDEX_STEP : DInt := 1;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_EncodeBytes
+    // Comment/Function:  Appends a length-delimited bytes or sub-message slice
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      LProto_EncodeVarint
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and boundary validation
+    #tempSrcLower := LOWER_BOUND(ARR := #sourceBuffer, DIM := 1);
+    #tempSrcUpper := UPPER_BOUND(ARR := #sourceBuffer, DIM := 1);
+    #tempDstLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
+    #tempDstUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+    #tempStartIdx := #writeIndex;
+    #tempStatus := #STATUS_OK;
+
+    IF (#byteLength < #ZERO_LENGTH) THEN
+      #tempStatus := #ERR_INVALID_BYTES_LEN;
+    ELSIF (#byteLength > #ZERO_LENGTH) THEN
+      #tempSrcValid := (#sourceOffset >= #tempSrcLower)
+        AND (#sourceOffset <= (#tempSrcUpper - #byteLength + #BOUNDS_OFFSET));
+      IF NOT #tempSrcValid THEN
+        #tempStatus := #ERR_SOURCE_BOUNDS;
+      END_IF;
+    END_IF;
+  END_REGION
+
+  REGION Length prefix and payload copy
+    IF (#tempStatus = #STATUS_OK) THEN
+      #tempStatus := "LProto_EncodeVarint"(rawBits := ULINT_TO_LWORD(DINT_TO_ULINT(#byteLength)),
+                                           writeIndex := #writeIndex,
+                                           buffer := #buffer);
+    END_IF;
+
+    IF (#tempStatus = #STATUS_OK)
+      AND (#byteLength > #ZERO_LENGTH)
+    THEN
+      #tempDstValid := (#writeIndex >= #tempDstLower)
+        AND (#writeIndex <= (#tempDstUpper - #byteLength + #BOUNDS_OFFSET));
+      IF #tempDstValid THEN
+        FOR #tempCopyIdx := #ZERO_LENGTH TO (#byteLength - #BOUNDS_OFFSET) DO
+          #buffer[#writeIndex] := #sourceBuffer[#sourceOffset + #tempCopyIdx];
+          #writeIndex := #writeIndex + #INDEX_STEP;
+        END_FOR;
+      ELSE
+        #tempStatus := #ERR_BUFFER_OVERFLOW;
+      END_IF;
+    END_IF;
+
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #writeIndex := #tempStartIdx;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #LProto_EncodeBytes := #tempStatus;
+  END_REGION
+END_FUNCTION

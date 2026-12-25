@@ -1,0 +1,271 @@
+FUNCTION "LProto_DecodeField" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    fieldCount : DInt;
+    endIndex : DInt;
+    allowUnknownFields : Bool;
+  END_VAR
+
+  VAR_OUTPUT
+    wasDecoded : Bool;
+    wasUnknown : Bool;
+  END_VAR
+
+  VAR_IN_OUT
+    readIndex : DInt;
+    buffer : Array[*] OF Byte;
+    fields : Array[*] OF "LProto_typeField";
+  END_VAR
+
+  VAR_TEMP
+    tempStartIdx : DInt;
+    tempTagBits : LWord;
+    tempFieldNumU64 : ULInt;
+    tempFieldNum : DInt;
+    tempWireByte : Byte;
+    tempWireType : USInt;
+    tempExpectedWire : USInt;
+    tempFieldIdx : DInt;
+    tempIsFound : Bool;
+    tempIsValidNum : Bool;
+    tempWasDecoded : Bool;
+    tempWasUnknown : Bool;
+    tempRaw32 : DWord;
+    tempRaw64 : LWord;
+    tempSliceOffset : DInt;
+    tempSliceLen : DInt;
+    tempText : String[64];
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_INVALID_FIELD_TYPE : Word := 16#8203;
+    ERR_WIRE_TYPE_MISMATCH : Word := 16#8402;
+    ERR_UNKNOWN_FIELD : Word := 16#8406;
+    ERR_INVALID_TAG : Word := 16#8407;
+    TAG_FIELD_SHIFT : USInt := 3;
+    MIN_FIELD_NUMBER : DInt := 1;
+    MAX_FIELD_NUMBER : DInt := 536870911;
+    MAX_FIELD_NUM_ULINT : ULInt := 536870911;
+    RESERVED_FIELD_MIN : DInt := 19000;
+    RESERVED_FIELD_MAX : DInt := 19999;
+    FIELD_INT64 : USInt := 1;
+    FIELD_UINT64 : USInt := 2;
+    FIELD_SINT64 : USInt := 3;
+    FIELD_BOOL : USInt := 4;
+    FIELD_FLOAT : USInt := 5;
+    FIELD_DOUBLE : USInt := 6;
+    FIELD_STRING : USInt := 7;
+    FIELD_BYTES : USInt := 8;
+    FIELD_MESSAGE : USInt := 9;
+    WIRE_TYPE_VARINT : USInt := 0;
+    WIRE_TYPE_I64 : USInt := 1;
+    WIRE_TYPE_LEN : USInt := 2;
+    WIRE_TYPE_I32 : USInt := 5;
+    ZERO_DINT : DInt := 0;
+    BYTE_ZERO : Byte := 16#00;
+    DWORD_ZERO : DWord := 16#0000_0000;
+    LWORD_ZERO : LWord := 16#0000_0000_0000_0000;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_DecodeField
+    // Comment/Function:  Decodes one wire field into schema table or skips it
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      LProto_typeField, LProto_Decode*, LProto_SkipUnknownField
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and tag decoding
+    #tempStartIdx := #readIndex;
+    #tempTagBits := #LWORD_ZERO;
+    #tempFieldNum := #ZERO_DINT;
+    #tempWireByte := #BYTE_ZERO;
+    #tempWireType := #WIRE_TYPE_VARINT;
+    #tempExpectedWire := #WIRE_TYPE_VARINT;
+    #tempFieldIdx := #ZERO_DINT;
+    #tempIsFound := FALSE;
+    #tempWasDecoded := FALSE;
+    #tempWasUnknown := FALSE;
+    #tempRaw32 := #DWORD_ZERO;
+    #tempRaw64 := #LWORD_ZERO;
+    #tempSliceOffset := #ZERO_DINT;
+    #tempSliceLen := #ZERO_DINT;
+    #tempText := '';
+
+    #tempStatus := "LProto_DecodeVarint"(endIndex := #endIndex,
+                                         rawBits => #tempTagBits,
+                                         readIndex := #readIndex,
+                                         buffer := #buffer);
+
+    IF (#tempStatus = #STATUS_OK) THEN
+      // Extract 3-bit wire type via slice access instead of bit masking (PLC-PE010)
+      #tempWireByte.%X0 := #tempTagBits.%X0;
+      #tempWireByte.%X1 := #tempTagBits.%X1;
+      #tempWireByte.%X2 := #tempTagBits.%X2;
+      #tempWireType := BYTE_TO_USINT(#tempWireByte);
+
+      #tempFieldNumU64 := LWORD_TO_ULINT(SHR(IN := #tempTagBits, N := #TAG_FIELD_SHIFT));
+      IF (#tempFieldNumU64 > #MAX_FIELD_NUM_ULINT) THEN
+        #tempStatus := #ERR_INVALID_TAG;
+      ELSE
+        #tempFieldNum := ULINT_TO_DINT(#tempFieldNumU64);
+        #tempIsValidNum := (#tempFieldNum >= #MIN_FIELD_NUMBER)
+          AND (#tempFieldNum <= #MAX_FIELD_NUMBER)
+          AND NOT (
+            (#tempFieldNum >= #RESERVED_FIELD_MIN)
+            AND (#tempFieldNum <= #RESERVED_FIELD_MAX)
+          );
+        IF NOT #tempIsValidNum THEN
+          #tempStatus := #ERR_INVALID_TAG;
+        END_IF;
+      END_IF;
+    END_IF;
+  END_REGION
+
+  REGION Schema lookup and unknown field handling
+    IF (#tempStatus = #STATUS_OK) THEN
+      #tempFieldIdx := "LProto_FindFieldIndex"(fieldNumber := #tempFieldNum,
+                                               fieldCount := #fieldCount,
+                                               isFound => #tempIsFound,
+                                               fields := #fields);
+    END_IF;
+
+    IF (#tempStatus = #STATUS_OK)
+      AND NOT #tempIsFound
+    THEN
+      IF #allowUnknownFields THEN
+        #tempStatus := "LProto_SkipUnknownField"(wireType := #tempWireType,
+                                                 endIndex := #endIndex,
+                                                 readIndex := #readIndex,
+                                                 buffer := #buffer);
+        #tempWasUnknown := (#tempStatus = #STATUS_OK);
+      ELSE
+        #tempStatus := #ERR_UNKNOWN_FIELD;
+      END_IF;
+    END_IF;
+  END_REGION
+
+  REGION Wire-type verification
+    IF (#tempStatus = #STATUS_OK)
+      AND #tempIsFound
+    THEN
+      CASE #fields[#tempFieldIdx].fieldType OF
+        #FIELD_INT64,
+        #FIELD_UINT64,
+        #FIELD_SINT64,
+        #FIELD_BOOL:
+          #tempExpectedWire := #WIRE_TYPE_VARINT;
+        #FIELD_FLOAT:
+          #tempExpectedWire := #WIRE_TYPE_I32;
+        #FIELD_DOUBLE:
+          #tempExpectedWire := #WIRE_TYPE_I64;
+        #FIELD_STRING,
+        #FIELD_BYTES,
+        #FIELD_MESSAGE:
+          #tempExpectedWire := #WIRE_TYPE_LEN;
+        ELSE
+          #tempStatus := #ERR_INVALID_FIELD_TYPE;
+      END_CASE;
+    END_IF;
+
+    IF (#tempStatus = #STATUS_OK)
+      AND #tempIsFound
+      AND (#tempWireType <> #tempExpectedWire)
+    THEN
+      #tempStatus := #ERR_WIRE_TYPE_MISMATCH;
+    END_IF;
+  END_REGION
+
+  REGION Matched payload decoding
+    IF (#tempStatus = #STATUS_OK)
+      AND #tempIsFound
+    THEN
+      CASE #fields[#tempFieldIdx].fieldType OF
+        #FIELD_INT64:
+          #tempStatus := "LProto_DecodeVarint"(endIndex := #endIndex,
+                                               rawBits => #tempRaw64,
+                                               readIndex := #readIndex,
+                                               buffer := #buffer);
+          #fields[#tempFieldIdx].int64Value := LWORD_TO_LINT(#tempRaw64);
+        #FIELD_UINT64:
+          #tempStatus := "LProto_DecodeVarint"(endIndex := #endIndex,
+                                               rawBits => #tempRaw64,
+                                               readIndex := #readIndex,
+                                               buffer := #buffer);
+          #fields[#tempFieldIdx].uint64Value := LWORD_TO_ULINT(#tempRaw64);
+        #FIELD_SINT64:
+          #tempStatus := "LProto_DecodeVarint"(endIndex := #endIndex,
+                                               rawBits => #tempRaw64,
+                                               readIndex := #readIndex,
+                                               buffer := #buffer);
+          #fields[#tempFieldIdx].int64Value := "LProto_ConvertUnZigZag"(rawBits := #tempRaw64);
+        #FIELD_BOOL:
+          #tempStatus := "LProto_DecodeVarint"(endIndex := #endIndex,
+                                               rawBits => #tempRaw64,
+                                               readIndex := #readIndex,
+                                               buffer := #buffer);
+          #fields[#tempFieldIdx].boolValue := (#tempRaw64 <> #LWORD_ZERO);
+        #FIELD_FLOAT:
+          #tempStatus := "LProto_DecodeFixed32"(endIndex := #endIndex,
+                                                rawBits => #tempRaw32,
+                                                readIndex := #readIndex,
+                                                buffer := #buffer);
+          #fields[#tempFieldIdx].realValue := DWORD_TO_REAL(#tempRaw32);
+        #FIELD_DOUBLE:
+          #tempStatus := "LProto_DecodeFixed64"(endIndex := #endIndex,
+                                                rawBits => #tempRaw64,
+                                                readIndex := #readIndex,
+                                                buffer := #buffer);
+          #fields[#tempFieldIdx].lrealValue := LWORD_TO_LREAL(#tempRaw64);
+        #FIELD_STRING:
+          #tempStatus := "LProto_DecodeString"(endIndex := #endIndex,
+                                               text => #tempText,
+                                               readIndex := #readIndex,
+                                               buffer := #buffer);
+          #fields[#tempFieldIdx].stringValue := #tempText;
+        #FIELD_BYTES,
+        #FIELD_MESSAGE:
+          #tempStatus := "LProto_DecodeBytes"(endIndex := #endIndex,
+                                              bytesOffset => #tempSliceOffset,
+                                              bytesLength => #tempSliceLen,
+                                              readIndex := #readIndex,
+                                              buffer := #buffer);
+          #fields[#tempFieldIdx].bytesOffset := #tempSliceOffset;
+          #fields[#tempFieldIdx].bytesLength := #tempSliceLen;
+        ELSE
+          #tempStatus := #ERR_INVALID_FIELD_TYPE;
+      END_CASE;
+
+      IF (#tempStatus = #STATUS_OK) THEN
+        #fields[#tempFieldIdx].isPresent := TRUE;
+        #tempWasDecoded := TRUE;
+      END_IF;
+    END_IF;
+
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #readIndex := #tempStartIdx;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #wasDecoded := #tempWasDecoded;
+    #wasUnknown := #tempWasUnknown;
+    #LProto_DecodeField := #tempStatus;
+  END_REGION
+END_FUNCTION

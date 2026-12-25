@@ -1,0 +1,94 @@
+FUNCTION "LProto_SkipUnknownField" : Word
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    wireType : USInt;
+    endIndex : DInt;
+  END_VAR
+
+  VAR_IN_OUT
+    readIndex : DInt;
+    buffer : Array[*] OF Byte;
+  END_VAR
+
+  VAR_TEMP
+    tempDiscard32 : DWord;
+    tempDiscard64 : LWord;
+    tempDiscardOffset : DInt;
+    tempDiscardLen : DInt;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    ERR_UNSUPPORTED_WIRE : Word := 16#8403;
+    WIRE_TYPE_VARINT : USInt := 0;
+    WIRE_TYPE_I64 : USInt := 1;
+    WIRE_TYPE_LEN : USInt := 2;
+    WIRE_TYPE_I32 : USInt := 5;
+    ZERO_DINT : DInt := 0;
+    DWORD_ZERO : DWord := 16#0000_0000;
+    LWORD_ZERO : LWord := 16#0000_0000_0000_0000;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProto_SkipUnknownField
+    // Comment/Function:  Skips an unrecognized Protobuf wire field safely
+    // Library/Family:    LProto
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects
+    // Requirements:      LProto_DecodeVarint/Fixed32/Fixed64/Bytes
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial release
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization
+    #tempDiscard32 := #DWORD_ZERO;
+    #tempDiscard64 := #LWORD_ZERO;
+    #tempDiscardOffset := #ZERO_DINT;
+    #tempDiscardLen := #ZERO_DINT;
+    #tempStatus := #ERR_UNSUPPORTED_WIRE;
+  END_REGION
+
+  REGION Wire-type dispatch
+    CASE #wireType OF
+      #WIRE_TYPE_VARINT:
+        #tempStatus := "LProto_DecodeVarint"(endIndex := #endIndex,
+                                             rawBits => #tempDiscard64,
+                                             readIndex := #readIndex,
+                                             buffer := #buffer);
+      #WIRE_TYPE_I64:
+        #tempStatus := "LProto_DecodeFixed64"(endIndex := #endIndex,
+                                              rawBits => #tempDiscard64,
+                                              readIndex := #readIndex,
+                                              buffer := #buffer);
+      #WIRE_TYPE_LEN:
+        #tempStatus := "LProto_DecodeBytes"(endIndex := #endIndex,
+                                            bytesOffset => #tempDiscardOffset,
+                                            bytesLength => #tempDiscardLen,
+                                            readIndex := #readIndex,
+                                            buffer := #buffer);
+      #WIRE_TYPE_I32:
+        #tempStatus := "LProto_DecodeFixed32"(endIndex := #endIndex,
+                                              rawBits => #tempDiscard32,
+                                              readIndex := #readIndex,
+                                              buffer := #buffer);
+      ELSE
+        // Deprecated proto2 group wire types (3, 4) and invalid types (6, 7)
+        #tempStatus := #ERR_UNSUPPORTED_WIRE;
+    END_CASE;
+  END_REGION
+
+  REGION Output mapping
+    #LProto_SkipUnknownField := #tempStatus;
+  END_REGION
+END_FUNCTION

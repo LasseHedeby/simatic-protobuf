@@ -1,0 +1,16 @@
+TYPE "LProto_typeField"
+VERSION : 0.1
+  STRUCT
+    fieldNumber : DInt;       // Proto3 tag number: 1..536870911 (excluding 19000..19999)
+    fieldType : USInt;        // 1=int64, 2=uint64, 3=sint64, 4=bool, 5=float, 6=double, 7=string, 8=bytes, 9=message
+    isPresent : Bool;         // Set TRUE on decode; forces empty embedded message emission on encode
+    int64Value : LInt;        // Used for int32/int64/enum (1) and ZigZag sint32/sint64 (3)
+    uint64Value : ULInt;      // Used for uint32/uint64 (2)
+    boolValue : Bool;         // Used for bool (4)
+    realValue : Real;         // Used for float (5)
+    lrealValue : LReal;       // Used for double (6)
+    stringValue : String[64]; // Bounded ASCII/UTF-8 string for string (7) (PLC-AL004)
+    bytesOffset : DInt;       // Start index in payloadBuffer (encode) or wire buffer (decode) for bytes/message
+    bytesLength : DInt;       // Byte count for bytes (8) or embedded message (9)
+  END_STRUCT;
+END_TYPE

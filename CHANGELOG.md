@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-25
+
+### Added
+- Library data types `LProto_typeDiagnostics` and `LProto_typeField` (`PLC-NF004`, `PLC-DA015`).
+- Pure proto3 wire-format encoder FCs: `LProto_ConvertZigZag`, `LProto_EncodeVarint`, `LProto_EncodeFixed32`, `LProto_EncodeFixed64`, `LProto_EncodeString`, `LProto_EncodeBytes`, and `LProto_EncodeField`.
+- PLCopen single-shot asynchronous encoder FB `LProto_EncodeMessage` with `fieldsPerCycle` scan chunking and `payloadBuffer` support for `bytes` and embedded sub-messages.
+- Pure proto3 wire-format decoder FCs: `LProto_ConvertUnZigZag`, `LProto_DecodeVarint`, `LProto_DecodeFixed32`, `LProto_DecodeFixed64`, `LProto_DecodeBytes`, `LProto_DecodeString`, `LProto_SkipUnknownField`, `LProto_FindFieldIndex`, and `LProto_DecodeField`.
+- PLCopen single-shot asynchronous decoder FB `LProto_DecodeMessage` with zero-copy `startOffset`/`messageLength` sub-message slicing and configurable `allowUnknownFields`.
+- Standalone round-trip example (`examples/telemetry.proto` and `examples/ExampleTelemetryCodec.scl`).
+- Automated SIMATIC SCL compliance linter (`tools/check_scl_style.py`).

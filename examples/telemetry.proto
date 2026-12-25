@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package simatic.lproto.example;
+
+// Embedded sub-message encoded bottom-up and decoded zero-copy top-down.
+message SensorReading {
+  float temperature_c = 1;
+  bool is_valid = 2;
+  sint64 delta_counts = 3;
+}
+
+// Top-level telemetry envelope containing scalar, sub-message, and raw bytes fields.
+message TelemetryEnvelope {
+  uint64 timestamp_ms = 1;
+  string station_id = 2;
+  SensorReading reading = 3;
+  bytes raw_crc = 4;
+}
