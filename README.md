@@ -1,5 +1,8 @@
 # simatic-protobuf (`LProto`)
 
+[![SIMATIC SCL Style & Compliance](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml/badge.svg)](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A deterministic, TIA Portal-native **Protocol Buffers (proto3)** encoder and decoder library in Structured Control Language (SCL) for **Siemens SIMATIC S7-1500** PLCs.
 
 Designed without `Variant` formal parameters, recursion, dynamic memory allocation, or legacy marker memory (`%M`), and engineered to comply with the **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and **SIMATIC PLC Clean Code Guidelines V1.0** (`CC001`–`CC029`).
@@ -29,7 +32,7 @@ simatic-protobuf/
 │   ├── telemetry.proto            # Sample proto3 schema with nested sub-message & bytes
 │   └── ExampleTelemetryCodec.scl  # Standalone TIA Portal round-trip demo FB
 ├── tools/
-│   └── check_scl_style.py # Automated SIMATIC SCL compliance linter
+│   └── check_scl_style.py # Automated SIMATIC SCL compliance linter (run in CI)
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 └── LICENSE                # MIT License

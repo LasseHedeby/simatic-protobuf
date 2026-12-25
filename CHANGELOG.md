@@ -14,4 +14,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pure proto3 wire-format decoder FCs: `LProto_ConvertUnZigZag`, `LProto_DecodeVarint`, `LProto_DecodeFixed32`, `LProto_DecodeFixed64`, `LProto_DecodeBytes`, `LProto_DecodeString`, `LProto_SkipUnknownField`, `LProto_FindFieldIndex`, and `LProto_DecodeField`.
 - PLCopen single-shot asynchronous decoder FB `LProto_DecodeMessage` with zero-copy `startOffset`/`messageLength` sub-message slicing and configurable `allowUnknownFields`.
 - Standalone round-trip example (`examples/telemetry.proto` and `examples/ExampleTelemetryCodec.scl`).
-- Automated SIMATIC SCL compliance linter (`tools/check_scl_style.py`).
+- Automated SIMATIC SCL compliance linter (`tools/check_scl_style.py`) and GitHub Actions CI workflow (`.github/workflows/lint.yml`).
