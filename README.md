@@ -1,5 +1,8 @@
 # simatic-protobuf (`LProto`)
 
+[![Release](https://img.shields.io/github/v/release/LasseHedeby/simatic-protobuf?label=Release&color=009999)](https://github.com/LasseHedeby/simatic-protobuf/releases/latest)
+[![Platform: Siemens SIMATIC S7-1500](https://img.shields.io/badge/Platform-Siemens%20SIMATIC%20S7--1500-009999?logo=siemens&logoColor=white)](https://lassehedeby.github.io/simatic-protobuf/getting-started)
+[![Language: SCL](https://img.shields.io/badge/Language-SCL%20(IEC%2061131--3)-007d87)](src/LProto)
 [![SIMATIC SCL Style & Compliance](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml/badge.svg)](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml)
 [![Docs](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/docs.yml/badge.svg)](https://lassehedeby.github.io/simatic-protobuf/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
