@@ -1,6 +1,6 @@
 # Contributing to `simatic-protobuf`
 
-Contributions are welcome! All SCL and UDT files in this repository must follow the **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and **SIMATIC PLC Clean Code Guidelines V1.0** (`CC001`–`CC029`).
+Contributions are welcome! All SCL and UDT files in this repository must follow the official **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and the author's [**SIMATIC PLC Clean Code Guidelines V1.0**](https://github.com/LasseHedeby/siemens-simatic-agentic-skills/blob/main/docs/Clean-Code.md) (`CC001`–`CC029`).
 
 ## Mandatory Standards
 

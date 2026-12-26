@@ -346,7 +346,7 @@ def build_manual_pdf(version: str, docs: list[BlockDoc], out_pdf: pathlib.Path, 
   <div class="cover-meta">
     <strong>Version:</strong> {html.escape(version)}<br/>
     <strong>Target Platform:</strong> SIMATIC S7-1500 (TIA Portal, Optimized Access, IEC Check)<br/>
-    <strong>Standards:</strong> Siemens PLC Programming Style Guide V2.1.0 &amp; Clean Code CC001–CC029<br/>
+    <strong>Standards:</strong> Siemens PLC Programming Style Guide V2.1.0 &amp; <a href="https://github.com/LasseHedeby/siemens-simatic-agentic-skills/blob/main/docs/Clean-Code.md">SIMATIC PLC Clean Code Guidelines V1.0</a> (CC001–CC029)<br/>
     <strong>License:</strong> MIT License (Copyright &copy; 2026 Lasse Hamer Hedeby)<br/>
     <strong>Repository:</strong> https://github.com/LasseHedeby/simatic-protobuf
   </div>
