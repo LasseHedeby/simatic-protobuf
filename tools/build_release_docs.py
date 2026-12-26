@@ -243,7 +243,6 @@ def render_mermaid_png(mermaid_src: str, require_mermaid: bool) -> pathlib.Path 
             "-o", str(png_path),
             "-p", str(cfg_path),
             "-s", "3",
-            "-w", "1400",
             "-b", "white",
         ]
         result = subprocess.run(cmd, capture_output=True, text=True)
