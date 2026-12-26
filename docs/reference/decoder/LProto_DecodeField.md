@@ -4,6 +4,10 @@
 
 > Decodes one wire field into schema table or skips it
 
+## Block Schematic
+
+![Block schematic of LProto_DecodeField](../assets/schematics/LProto_DecodeField.svg)
+
 ## Overview
 
 | Property | Value |

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import html
 import pathlib
 import re
 import sys
@@ -18,6 +19,7 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_ROOT = REPO_ROOT / "src" / "LProto"
 DOCS_REF_ROOT = REPO_ROOT / "docs" / "reference"
+SCHEMATICS_DIR = DOCS_REF_ROOT / "assets" / "schematics"
 
 # Human-readable parameter descriptions used when an SCL parameter has no inline comment.
 PARAM_DESCRIPTIONS: dict[str, str] = {
@@ -289,6 +291,148 @@ def parse_scl(path: pathlib.Path, category: str) -> BlockDoc:
     )
 
 
+def render_block_svg(doc: BlockDoc) -> str:
+    """Render a Siemens TIA Portal / LGF-style LAD/FBD block schematic as pure vector SVG."""
+    is_fb = doc.kind == "FUNCTION_BLOCK"
+    badge_text = "FB" if is_fb else "FC"
+    header_fill = "#d8e8f5" if is_fb else "#d9efe3"
+    accent_color = "#1f5f99" if is_fb else "#1f7a4c"
+    title_color = "#0f2942" if is_fb else "#0e3a24"
+
+    inputs = [p for p in doc.params if p.direction == "Input"]
+    inouts = [p for p in doc.params if p.direction == "InOut"]
+    outputs = [p for p in doc.params if p.direction == "Output"]
+
+    # Left side rows: (name, dtype, is_inout); Right side rows: (name, dtype)
+    left_rows: list[tuple[str, str, bool]] = [(p.name, p.dtype, False) for p in inputs]
+    has_inout_sep = bool(inputs and inouts)
+    if has_inout_sep:
+        left_rows.append(("", "", True))  # separator slot
+    left_rows.extend((p.name, p.dtype, True) for p in inouts)
+
+    right_rows: list[tuple[str, str]] = []
+    if doc.return_type:
+        right_rows.append(("Ret_Val", doc.return_type))
+    right_rows.extend((p.name, p.dtype) for p in outputs)
+
+    pin_rows = max(len(left_rows), len(right_rows), 1)
+
+    # Dynamic sizing so long data types (e.g. Array[*] OF LProto_typeField) never clip
+    char_mono = 6.7
+    char_sans = 6.8
+    max_left_type = max([len("Bool")] + [len(t) for _, t, _ in left_rows if t])
+    max_right_type = max([len("Bool")] + [len(t) for _, t in right_rows if t])
+    max_left_name = max([len("EN")] + [len(n) for n, _, _ in left_rows if n])
+    max_right_name = max([len("ENO")] + [len(n) for n, _ in right_rows if n])
+
+    pad_outer = 16
+    left_type_w = max(62, int(max_left_type * char_mono) + 12)
+    right_type_w = max(62, int(max_right_type * char_mono) + 12)
+    pin_len = 26
+    title_w = int(len(doc.name) * 7.8) + 64
+    pins_inner_w = int((max_left_name + max_right_name) * char_sans) + 52
+    box_w = max(230, title_w, pins_inner_w)
+
+    box_x = pad_outer + left_type_w + pin_len
+    total_w = box_x + box_w + pin_len + right_type_w + pad_outer
+
+    header_h = 36
+    en_row_h = 26
+    row_h = 24
+    bottom_pad = 12
+    box_y = 12
+    box_h = header_h + en_row_h + (pin_rows * row_h) + bottom_pad
+    total_h = box_y + box_h + 12
+
+    svg: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_w}" height="{total_h}" '
+        f'viewBox="0 0 {total_w} {total_h}" role="img" aria-label="Block schematic of {html.escape(doc.name)}">',
+        "  <defs>",
+        "    <style>",
+        '      .title { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 12.5px; font-weight: 700; }',
+        '      .badge { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9.5px; font-weight: 700; fill: #ffffff; }',
+        '      .pin   { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 11px; fill: #1e293b; }',
+        '      .pin-en { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5px; fill: #64748b; }',
+        '      .dtype { font-family: "DejaVu Sans Mono", monospace; font-size: 10px; fill: #475569; }',
+        '      .dtype-io { font-family: "DejaVu Sans Mono", monospace; font-size: 10px; fill: #00646e; }',
+        '      .sep-lbl { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 8.5px; font-weight: 700; fill: #00646e; }',
+        "    </style>",
+        "  </defs>",
+        f'  <rect x="0" y="0" width="{total_w}" height="{total_h}" rx="4" fill="#ffffff" />',
+        # Main block rectangle + header background
+        f'  <rect x="{box_x}" y="{box_y}" width="{box_w}" height="{box_h}" rx="3" '
+        f'fill="#ffffff" stroke="#334155" stroke-width="1.5" />',
+        f'  <path d="M {box_x + 3} {box_y} H {box_x + box_w - 3} Q {box_x + box_w} {box_y} {box_x + box_w} {box_y + 3} '
+        f'V {box_y + header_h} H {box_x} V {box_y + 3} Q {box_x} {box_y} {box_x + 3} {box_y} Z" '
+        f'fill="{header_fill}" stroke="#334155" stroke-width="1.5" />',
+        # FB / FC badge
+        f'  <rect x="{box_x + 8}" y="{box_y + 9}" width="26" height="18" rx="2.5" fill="{accent_color}" />',
+        f'  <text x="{box_x + 21}" y="{box_y + 21.5}" text-anchor="middle" class="badge">{badge_text}</text>',
+        # Block title
+        f'  <text x="{box_x + (box_w / 2) + 12:.1f}" y="{box_y + 22.5}" text-anchor="middle" '
+        f'class="title" fill="{title_color}">{html.escape(doc.name)}</text>',
+    ]
+
+    # EN / ENO row
+    en_y = box_y + header_h + (en_row_h / 2)
+    svg += [
+        f'  <line x1="{box_x - pin_len}" y1="{en_y:.1f}" x2="{box_x}" y2="{en_y:.1f}" stroke="#64748b" stroke-width="1.2" />',
+        f'  <text x="{box_x - pin_len - 5}" y="{en_y + 3.5:.1f}" text-anchor="end" class="dtype">Bool</text>',
+        f'  <text x="{box_x + 8}" y="{en_y + 3.5:.1f}" text-anchor="start" class="pin-en">EN</text>',
+        f'  <line x1="{box_x + box_w}" y1="{en_y:.1f}" x2="{box_x + box_w + pin_len}" y2="{en_y:.1f}" stroke="#64748b" stroke-width="1.2" />',
+        f'  <text x="{box_x + box_w - 8}" y="{en_y + 3.5:.1f}" text-anchor="end" class="pin-en">ENO</text>',
+        f'  <text x="{box_x + box_w + pin_len + 5}" y="{en_y + 3.5:.1f}" text-anchor="start" class="dtype">Bool</text>',
+        f'  <line x1="{box_x}" y1="{box_y + header_h + en_row_h}" x2="{box_x + box_w}" '
+        f'y2="{box_y + header_h + en_row_h}" stroke="#cbd5e1" stroke-width="1" />',
+    ]
+
+    # Left pins (Input + InOut)
+    pins_top = box_y + header_h + en_row_h
+    for idx, (pname, pdtype, is_inout) in enumerate(left_rows):
+        cy = pins_top + (idx * row_h) + (row_h / 2) + 4
+        if not pname and is_inout:
+            # Subtle dashed InOut separator inside left half
+            svg += [
+                f'  <line x1="{box_x + 6}" y1="{cy:.1f}" x2="{box_x + box_w - 6}" y2="{cy:.1f}" '
+                f'stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3" />',
+                f'  <text x="{box_x + 8}" y="{cy - 3:.1f}" text-anchor="start" class="sep-lbl">InOut</text>',
+            ]
+            continue
+
+        if is_inout:
+            # Bidirectional InOut pin stub with arrowheads
+            x1 = box_x - pin_len
+            x2 = box_x
+            svg += [
+                f'  <line x1="{x1 + 4}" y1="{cy:.1f}" x2="{x2 - 4}" y2="{cy:.1f}" stroke="#00646e" stroke-width="1.4" />',
+                f'  <polygon points="{x1},{cy:.1f} {x1 + 5.5},{cy - 3.2:.1f} {x1 + 5.5},{cy + 3.2:.1f}" fill="#00646e" />',
+                f'  <polygon points="{x2},{cy:.1f} {x2 - 5.5},{cy - 3.2:.1f} {x2 - 5.5},{cy + 3.2:.1f}" fill="#00646e" />',
+                f'  <text x="{x1 - 5}" y="{cy + 3.5:.1f}" text-anchor="end" class="dtype-io">{html.escape(pdtype)}</text>',
+                f'  <text x="{box_x + 8}" y="{cy + 3.5:.1f}" text-anchor="start" class="pin">{html.escape(pname)}</text>',
+            ]
+        else:
+            x1 = box_x - pin_len
+            svg += [
+                f'  <line x1="{x1}" y1="{cy:.1f}" x2="{box_x}" y2="{cy:.1f}" stroke="#334155" stroke-width="1.4" />',
+                f'  <text x="{x1 - 5}" y="{cy + 3.5:.1f}" text-anchor="end" class="dtype">{html.escape(pdtype)}</text>',
+                f'  <text x="{box_x + 8}" y="{cy + 3.5:.1f}" text-anchor="start" class="pin">{html.escape(pname)}</text>',
+            ]
+
+    # Right pins (Ret_Val + Output)
+    for idx, (pname, pdtype) in enumerate(right_rows):
+        cy = pins_top + (idx * row_h) + (row_h / 2) + 4
+        x1 = box_x + box_w
+        x2 = box_x + box_w + pin_len
+        svg += [
+            f'  <line x1="{x1}" y1="{cy:.1f}" x2="{x2}" y2="{cy:.1f}" stroke="#334155" stroke-width="1.4" />',
+            f'  <text x="{x1 - 8}" y="{cy + 3.5:.1f}" text-anchor="end" class="pin">{html.escape(pname)}</text>',
+            f'  <text x="{x2 + 5}" y="{cy + 3.5:.1f}" text-anchor="start" class="dtype">{html.escape(pdtype)}</text>',
+        ]
+
+    svg.append("</svg>")
+    return "\n".join(svg) + "\n"
+
+
 def render_block_md(doc: BlockDoc) -> str:
     lines: list[str] = [
         "<!-- AUTO-GENERATED by tools/generate_docs.py — do not edit manually. -->",
@@ -300,6 +444,14 @@ def render_block_md(doc: BlockDoc) -> str:
     summary = doc.header.get("Comment/Function", "")
     if summary:
         lines += [f"> {summary}", ""]
+
+    if doc.kind in {"FUNCTION_BLOCK", "FUNCTION"}:
+        lines += [
+            "## Block Schematic",
+            "",
+            f"![Block schematic of {doc.name}](../assets/schematics/{doc.name}.svg)",
+            "",
+        ]
 
     # Overview metadata table
     lines += [
@@ -456,6 +608,8 @@ def main() -> int:
     }
     for doc in docs:
         expected[DOCS_REF_ROOT / doc.category / f"{doc.name}.md"] = render_block_md(doc)
+        if doc.kind in {"FUNCTION_BLOCK", "FUNCTION"}:
+            expected[SCHEMATICS_DIR / f"{doc.name}.svg"] = render_block_svg(doc)
 
     if args.check:
         out_of_sync: list[str] = []

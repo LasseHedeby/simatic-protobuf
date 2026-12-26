@@ -4,6 +4,10 @@
 
 > PLCopen single-shot Protobuf (proto3) message decoder
 
+## Block Schematic
+
+![Block schematic of LProto_DecodeMessage](../assets/schematics/LProto_DecodeMessage.svg)
+
 ## Overview
 
 | Property | Value |

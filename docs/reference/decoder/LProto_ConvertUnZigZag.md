@@ -4,6 +4,10 @@
 
 > Decodes Protobuf ZigZag bits back to signed LInt
 
+## Block Schematic
+
+![Block schematic of LProto_ConvertUnZigZag](../assets/schematics/LProto_ConvertUnZigZag.svg)
+
 ## Overview
 
 | Property | Value |

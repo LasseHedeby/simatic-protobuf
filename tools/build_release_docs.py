@@ -150,10 +150,13 @@ pre code {
   margin: 10pt 0 14pt 0;
   page-break-inside: avoid;
 }
-.diagram img {
+.diagram img,
+p > img {
   max-width: 100%;
   max-height: 185mm;
   height: auto;
+  display: block;
+  margin: 8pt auto 12pt auto;
   border: 1px solid #e5eaee;
   border-radius: 3pt;
   padding: 4pt;
@@ -271,9 +274,22 @@ def preprocess_mermaid(md_text: str, require_mermaid: bool) -> str:
     return MERMAID_BLOCK_RE.sub(_replace, md_text)
 
 
+def resolve_schematic_images(md_text: str) -> str:
+    """Resolve relative ../assets/schematics/<Name>.svg links to absolute file:// URIs for WeasyPrint."""
+    def _repl(match: re.Match[str]) -> str:
+        alt_text, rel_path = match.group(1), match.group(2)
+        svg_path = (DOCS_ROOT / "reference" / "assets" / "schematics" / pathlib.Path(rel_path).name).resolve()
+        if svg_path.exists():
+            return f"![{alt_text}]({svg_path.as_uri()})"
+        return match.group(0)
+
+    return re.sub(r"!\[([^\]]*)\]\((\.\./assets/schematics/[^)]+\.svg)\)", _repl, md_text)
+
+
 def md_to_html(md_text: str, require_mermaid: bool = False) -> str:
     cleaned = re.sub(r"<!--.*?-->", "", md_text, flags=re.S)
     cleaned = preprocess_mermaid(cleaned, require_mermaid)
+    cleaned = resolve_schematic_images(cleaned)
     return markdown.markdown(
         cleaned,
         extensions=["tables", "fenced_code", "toc", "sane_lists"],

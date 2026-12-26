@@ -4,6 +4,10 @@
 
 > Reads a 64-bit Base-128 varint from a byte buffer
 
+## Block Schematic
+
+![Block schematic of LProto_DecodeVarint](../assets/schematics/LProto_DecodeVarint.svg)
+
 ## Overview
 
 | Property | Value |

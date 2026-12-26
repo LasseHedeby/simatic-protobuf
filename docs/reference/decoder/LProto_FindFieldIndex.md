@@ -4,6 +4,10 @@
 
 > Locates a field descriptor index by Protobuf tag
 
+## Block Schematic
+
+![Block schematic of LProto_FindFieldIndex](../assets/schematics/LProto_FindFieldIndex.svg)
+
 ## Overview
 
 | Property | Value |

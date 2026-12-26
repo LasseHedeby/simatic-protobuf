@@ -4,6 +4,10 @@
 
 > Skips an unrecognized Protobuf wire field safely
 
+## Block Schematic
+
+![Block schematic of LProto_SkipUnknownField](../assets/schematics/LProto_SkipUnknownField.svg)
+
 ## Overview
 
 | Property | Value |

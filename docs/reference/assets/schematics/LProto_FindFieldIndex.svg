@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="575" height="194" viewBox="0 0 575 194" role="img" aria-label="Block schematic of LProto_FindFieldIndex">
+  <defs>
+    <style>
+      .title { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 12.5px; font-weight: 700; }
+      .badge { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9.5px; font-weight: 700; fill: #ffffff; }
+      .pin   { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 11px; fill: #1e293b; }
+      .pin-en { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5px; fill: #64748b; }
+      .dtype { font-family: "DejaVu Sans Mono", monospace; font-size: 10px; fill: #475569; }
+      .dtype-io { font-family: "DejaVu Sans Mono", monospace; font-size: 10px; fill: #00646e; }
+      .sep-lbl { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 8.5px; font-weight: 700; fill: #00646e; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="575" height="194" rx="4" fill="#ffffff" />
+  <rect x="241" y="12" width="230" height="170" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+  <path d="M 244 12 H 468 Q 471 12 471 15 V 48 H 241 V 15 Q 241 12 244 12 Z" fill="#d9efe3" stroke="#334155" stroke-width="1.5" />
+  <rect x="249" y="21" width="26" height="18" rx="2.5" fill="#1f7a4c" />
+  <text x="262" y="33.5" text-anchor="middle" class="badge">FC</text>
+  <text x="368.0" y="34.5" text-anchor="middle" class="title" fill="#0e3a24">LProto_FindFieldIndex</text>
+  <line x1="215" y1="61.0" x2="241" y2="61.0" stroke="#64748b" stroke-width="1.2" />
+  <text x="210" y="64.5" text-anchor="end" class="dtype">Bool</text>
+  <text x="249" y="64.5" text-anchor="start" class="pin-en">EN</text>
+  <line x1="471" y1="61.0" x2="497" y2="61.0" stroke="#64748b" stroke-width="1.2" />
+  <text x="463" y="64.5" text-anchor="end" class="pin-en">ENO</text>
+  <text x="502" y="64.5" text-anchor="start" class="dtype">Bool</text>
+  <line x1="241" y1="74" x2="471" y2="74" stroke="#cbd5e1" stroke-width="1" />
+  <line x1="215" y1="90.0" x2="241" y2="90.0" stroke="#334155" stroke-width="1.4" />
+  <text x="210" y="93.5" text-anchor="end" class="dtype">DInt</text>
+  <text x="249" y="93.5" text-anchor="start" class="pin">fieldNumber</text>
+  <line x1="215" y1="114.0" x2="241" y2="114.0" stroke="#334155" stroke-width="1.4" />
+  <text x="210" y="117.5" text-anchor="end" class="dtype">DInt</text>
+  <text x="249" y="117.5" text-anchor="start" class="pin">fieldCount</text>
+  <line x1="247" y1="138.0" x2="465" y2="138.0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3" />
+  <text x="249" y="135.0" text-anchor="start" class="sep-lbl">InOut</text>
+  <line x1="219" y1="162.0" x2="237" y2="162.0" stroke="#00646e" stroke-width="1.4" />
+  <polygon points="215,162.0 220.5,158.8 220.5,165.2" fill="#00646e" />
+  <polygon points="241,162.0 235.5,158.8 235.5,165.2" fill="#00646e" />
+  <text x="210" y="165.5" text-anchor="end" class="dtype-io">Array[*] OF LProto_typeField</text>
+  <text x="249" y="165.5" text-anchor="start" class="pin">fields</text>
+  <line x1="471" y1="90.0" x2="497" y2="90.0" stroke="#334155" stroke-width="1.4" />
+  <text x="463" y="93.5" text-anchor="end" class="pin">Ret_Val</text>
+  <text x="502" y="93.5" text-anchor="start" class="dtype">DInt</text>
+  <line x1="471" y1="114.0" x2="497" y2="114.0" stroke="#334155" stroke-width="1.4" />
+  <text x="463" y="117.5" text-anchor="end" class="pin">isFound</text>
+  <text x="502" y="117.5" text-anchor="start" class="dtype">Bool</text>
+</svg>

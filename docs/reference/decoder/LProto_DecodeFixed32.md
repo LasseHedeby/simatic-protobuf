@@ -4,6 +4,10 @@
 
 > Reads a 32-bit little-endian value from wire buffer
 
+## Block Schematic
+
+![Block schematic of LProto_DecodeFixed32](../assets/schematics/LProto_DecodeFixed32.svg)
+
 ## Overview
 
 | Property | Value |

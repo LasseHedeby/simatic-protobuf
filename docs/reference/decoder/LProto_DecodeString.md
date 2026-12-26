@@ -4,6 +4,10 @@
 
 > Decodes a length-delimited ASCII/UTF-8 String[64]
 
+## Block Schematic
+
+![Block schematic of LProto_DecodeString](../assets/schematics/LProto_DecodeString.svg)
+
 ## Overview
 
 | Property | Value |

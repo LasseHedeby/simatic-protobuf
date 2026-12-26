@@ -4,6 +4,10 @@
 
 > Decodes a length-delimited slice (zero-copy offset/len)
 
+## Block Schematic
+
+![Block schematic of LProto_DecodeBytes](../assets/schematics/LProto_DecodeBytes.svg)
+
 ## Overview
 
 | Property | Value |

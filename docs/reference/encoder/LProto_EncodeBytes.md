@@ -4,6 +4,10 @@
 
 > Appends a length-delimited bytes or sub-message slice
 
+## Block Schematic
+
+![Block schematic of LProto_EncodeBytes](../assets/schematics/LProto_EncodeBytes.svg)
+
 ## Overview
 
 | Property | Value |

@@ -4,6 +4,10 @@
 
 > Appends a length-delimited ASCII/UTF-8 string field
 
+## Block Schematic
+
+![Block schematic of LProto_EncodeString](../assets/schematics/LProto_EncodeString.svg)
+
 ## Overview
 
 | Property | Value |

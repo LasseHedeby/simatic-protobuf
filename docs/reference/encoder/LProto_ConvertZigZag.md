@@ -4,6 +4,10 @@
 
 > Maps signed 64-bit integer to Protobuf ZigZag bits
 
+## Block Schematic
+
+![Block schematic of LProto_ConvertZigZag](../assets/schematics/LProto_ConvertZigZag.svg)
+
 ## Overview
 
 | Property | Value |

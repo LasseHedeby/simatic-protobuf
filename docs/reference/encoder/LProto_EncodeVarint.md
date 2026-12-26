@@ -4,6 +4,10 @@
 
 > Appends a 64-bit Base-128 varint to a byte buffer
 
+## Block Schematic
+
+![Block schematic of LProto_EncodeVarint](../assets/schematics/LProto_EncodeVarint.svg)
+
 ## Overview
 
 | Property | Value |

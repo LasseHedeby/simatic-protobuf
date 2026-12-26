@@ -4,6 +4,10 @@
 
 > Appends a 64-bit value in little-endian wire order
 
+## Block Schematic
+
+![Block schematic of LProto_EncodeFixed64](../assets/schematics/LProto_EncodeFixed64.svg)
+
 ## Overview
 
 | Property | Value |

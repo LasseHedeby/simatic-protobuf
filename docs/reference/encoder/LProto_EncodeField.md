@@ -4,6 +4,10 @@
 
 > Validates and encodes one Protobuf field descriptor
 
+## Block Schematic
+
+![Block schematic of LProto_EncodeField](../assets/schematics/LProto_EncodeField.svg)
+
 ## Overview
 
 | Property | Value |
