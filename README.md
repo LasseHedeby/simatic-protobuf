@@ -19,6 +19,9 @@
 
 ---
 
+> [!WARNING]
+> **Prototype / Proof of Concept (`v0.1.x`):** This library is an early prototype and is **not ready for production deployment**. Interfaces, wire-handling behavior, and error codes may change, and it has not been qualified for live industrial or safety-relevant environments. Thoroughly test in PLCSIM / bench hardware before any operational use.
+
 Designed without `Variant` formal parameters, recursion, dynamic memory allocation, or legacy marker memory (`%M`), and engineered to comply with the **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and **SIMATIC PLC Clean Code Guidelines V1.0** (`CC001`–`CC029`).
 
 ---
