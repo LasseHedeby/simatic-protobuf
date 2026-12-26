@@ -7,17 +7,22 @@ Builds shippable release artifacts for the LProto SIMATIC S7-1500 library:
 
 Requires:
   pip install markdown weasyprint
+  npm install -g @mermaid-js/mermaid-cli   (for rendering Mermaid diagrams into PDFs)
 
 Usage:
-  python3 tools/build_release_docs.py --version v0.1.0
+  python3 tools/build_release_docs.py --version v0.1.0 [--require-mermaid]
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
+import json
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import zipfile
 
@@ -29,6 +34,9 @@ from generate_docs import BlockDoc, collect_blocks, render_block_md
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS_ROOT = REPO_ROOT / "docs"
 DIST_ROOT = REPO_ROOT / "dist"
+MERMAID_CACHE = DIST_ROOT / "_mermaid_cache"
+
+MERMAID_BLOCK_RE = re.compile(r"```mermaid\s*\n(.*?)\n```", re.S)
 
 PDF_CSS = """
 @page {
@@ -129,6 +137,20 @@ pre code {
   background: transparent;
   padding: 0;
 }
+.diagram {
+  text-align: center;
+  margin: 10pt 0 14pt 0;
+  page-break-inside: avoid;
+}
+.diagram img {
+  max-width: 100%;
+  max-height: 185mm;
+  height: auto;
+  border: 1px solid #e5eaee;
+  border-radius: 3pt;
+  padding: 4pt;
+  background: #ffffff;
+}
 .cover {
   text-align: left;
   padding-top: 45mm;
@@ -185,9 +207,66 @@ Usage:
 """
 
 
-def md_to_html(md_text: str) -> str:
-    # Strip MkDocs admonitions/HTML comments cleanly for offline PDF rendering
+def write_puppeteer_config() -> pathlib.Path:
+    MERMAID_CACHE.mkdir(parents=True, exist_ok=True)
+    cfg_path = MERMAID_CACHE / "puppeteer-config.json"
+    cfg: dict[str, object] = {
+        "args": ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+    }
+    for candidate in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"):
+        if pathlib.Path(candidate).exists():
+            cfg["executablePath"] = candidate
+            break
+    cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    return cfg_path
+
+
+def render_mermaid_png(mermaid_src: str, require_mermaid: bool) -> pathlib.Path | None:
+    mmdc = shutil.which("mmdc")
+    if not mmdc:
+        if require_mermaid:
+            raise RuntimeError("mmdc (mermaid-cli) not found on PATH; cannot render Mermaid diagrams.")
+        print("Warning: mmdc not found; leaving Mermaid diagram as raw text.", file=sys.stderr)
+        return None
+
+    MERMAID_CACHE.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(mermaid_src.encode("utf-8")).hexdigest()[:12]
+    mmd_path = MERMAID_CACHE / f"diagram_{digest}.mmd"
+    png_path = MERMAID_CACHE / f"diagram_{digest}.png"
+
+    if not png_path.exists():
+        mmd_path.write_text(mermaid_src.strip() + "\n", encoding="utf-8")
+        cfg_path = write_puppeteer_config()
+        cmd = [
+            mmdc,
+            "-i", str(mmd_path),
+            "-o", str(png_path),
+            "-p", str(cfg_path),
+            "-s", "3",
+            "-w", "1400",
+            "-b", "white",
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0 or not png_path.exists():
+            raise RuntimeError(
+                f"Failed to render Mermaid diagram ({mmd_path.name}):\n{result.stdout}\n{result.stderr}"
+            )
+    return png_path
+
+
+def preprocess_mermaid(md_text: str, require_mermaid: bool) -> str:
+    def _replace(match: re.Match[str]) -> str:
+        png = render_mermaid_png(match.group(1), require_mermaid)
+        if png is None:
+            return match.group(0)
+        return f'\n<div class="diagram"><img src="{png.resolve().as_uri()}" alt="Architecture Diagram" /></div>\n'
+
+    return MERMAID_BLOCK_RE.sub(_replace, md_text)
+
+
+def md_to_html(md_text: str, require_mermaid: bool = False) -> str:
     cleaned = re.sub(r"<!--.*?-->", "", md_text, flags=re.S)
+    cleaned = preprocess_mermaid(cleaned, require_mermaid)
     return markdown.markdown(
         cleaned,
         extensions=["tables", "fenced_code", "toc", "sane_lists"],
@@ -211,7 +290,7 @@ def render_pdf(html_body: str, output_path: pathlib.Path, title: str) -> None:
     weasyprint.HTML(string=full_html, base_url=str(REPO_ROOT)).write_pdf(str(output_path))
 
 
-def build_manual_pdf(version: str, docs: list[BlockDoc], out_pdf: pathlib.Path) -> None:
+def build_manual_pdf(version: str, docs: list[BlockDoc], out_pdf: pathlib.Path, require_mermaid: bool) -> None:
     narrative_pages = [
         DOCS_ROOT / "index.md",
         DOCS_ROOT / "getting-started.md",
@@ -238,15 +317,17 @@ def build_manual_pdf(version: str, docs: list[BlockDoc], out_pdf: pathlib.Path) 
 
     for page in narrative_pages:
         if page.exists():
-            parts.append(f'<div class="section-break">{md_to_html(page.read_text(encoding="utf-8"))}</div>')
+            html_chunk = md_to_html(page.read_text(encoding="utf-8"), require_mermaid=require_mermaid)
+            parts.append(f'<div class="section-break">{html_chunk}</div>')
 
     for doc in docs:
-        parts.append(f'<div class="section-break">{md_to_html(render_block_md(doc))}</div>')
+        html_chunk = md_to_html(render_block_md(doc), require_mermaid=require_mermaid)
+        parts.append(f'<div class="section-break">{html_chunk}</div>')
 
     render_pdf("\n".join(parts), out_pdf, f"simatic-protobuf (LProto) Manual {version}")
 
 
-def build_tia_userdoc_zip(version: str, docs: list[BlockDoc], out_zip: pathlib.Path) -> None:
+def build_tia_userdoc_zip(version: str, docs: list[BlockDoc], out_zip: pathlib.Path, require_mermaid: bool) -> None:
     staging = DIST_ROOT / "_tia_userdoc_staging"
     base = staging / "UserFiles" / "UserDocumentation" / "en-US"
 
@@ -260,7 +341,11 @@ def build_tia_userdoc_zip(version: str, docs: list[BlockDoc], out_zip: pathlib.P
         zf.writestr("README_TIA_HELP.txt", TIA_HELP_README)
         for doc in docs:
             pdf_tmp = base / "_tmp" / f"{doc.name}.pdf"
-            render_pdf(md_to_html(render_block_md(doc)), pdf_tmp, f"{doc.name} ({version})")
+            render_pdf(
+                md_to_html(render_block_md(doc), require_mermaid=require_mermaid),
+                pdf_tmp,
+                f"{doc.name} ({version})",
+            )
             pdf_bytes = pdf_tmp.read_bytes()
 
             # Always ship under Library Types (for TIA Global Libraries .al*/.zal*)
@@ -296,6 +381,11 @@ def build_sources_zip(out_zip: pathlib.Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build LProto release documentation artifacts.")
     parser.add_argument("--version", default="v0.1.0", help="Release version tag (e.g. v0.1.0)")
+    parser.add_argument(
+        "--require-mermaid",
+        action="store_true",
+        help="Fail if mmdc is unavailable instead of falling back to raw Mermaid text.",
+    )
     args = parser.parse_args()
 
     version = args.version
@@ -309,10 +399,10 @@ def main() -> int:
     build_sources_zip(sources_zip)
     print(f"Built {sources_zip.relative_to(REPO_ROOT)}")
 
-    build_manual_pdf(version, docs, manual_pdf)
+    build_manual_pdf(version, docs, manual_pdf, require_mermaid=args.require_mermaid)
     print(f"Built {manual_pdf.relative_to(REPO_ROOT)}")
 
-    build_tia_userdoc_zip(version, docs, tia_zip)
+    build_tia_userdoc_zip(version, docs, tia_zip, require_mermaid=args.require_mermaid)
     print(f"Built {tia_zip.relative_to(REPO_ROOT)}")
     return 0
 

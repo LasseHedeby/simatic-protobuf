@@ -26,11 +26,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install PDF rendering libraries
+      - name: Install PDF & Mermaid rendering tools
+        env:
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
           pip install --no-cache-dir markdown weasyprint
+          npm install -g @mermaid-js/mermaid-cli
 
       - name: Run compliance & doc-sync checks
         run: |
@@ -47,7 +50,7 @@ jobs:
           fi
 
       - name: Build Sources ZIP, Offline PDF Manual, and TIA Shift+F1 UserDoc ZIP
-        run: python3 tools/build_release_docs.py --version "${{ steps.meta.outputs.version }}"
+        run: python3 tools/build_release_docs.py --version "${{ steps.meta.outputs.version }}" --require-mermaid
 
       - name: Upload workflow build artifacts
         uses: actions/upload-artifact@v4
