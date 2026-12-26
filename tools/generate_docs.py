@@ -264,7 +264,7 @@ def parse_scl(path: pathlib.Path, category: str) -> BlockDoc:
                 if m_kv:
                     header[m_kv.group(1)] = m_kv.group(2).strip()
                     continue
-                m_cl = re.match(r"^(\d{3}\.\d{3}\.\d{3})\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]+)\|\s*(.+)$", comment)
+                m_cl = re.match(r"^(\d+\.\d+\.\d+)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]+)\|\s*(.+)$", comment)
                 if m_cl:
                     changelog.append((
                         m_cl.group(1).strip(),

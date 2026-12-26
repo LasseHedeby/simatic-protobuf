@@ -41,5 +41,4 @@
 
 | Version | Date | Author | Changes |
 | :--- | :--- | :--- | :--- |
-| `001.000.000` | 2026-12-25 | L. Hedeby | Initial release |
-| `002.000.000` | 2026-12-25 | L. Hedeby | Add bytes and embedded message support |
+| `0.1.0` | 2026-12-25 | L. Hedeby | Initial PoC release (scalars, bytes, sub-messages) |

@@ -80,6 +80,7 @@ VERSION : 0.1
     FIELD_MESSAGE : USInt := 9;
     CHILD_FIELD_COUNT : DInt := 3;
     PARENT_FIELD_COUNT : DInt := 4;
+    MAX_FIELDS_PER_SCAN : DInt := 16;
     IDX_CHILD_TEMP : DInt := 0;
     IDX_CHILD_VALID : DInt := 1;
     IDX_CHILD_DELTA : DInt := 2;
@@ -121,7 +122,7 @@ BEGIN
     // Change log table:
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
-    // 001.000.000 | 2026-12-25 | L. Hedeby        | Initial example
+    // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC example
     //=======================================================================
   END_REGION Description header
 
@@ -301,7 +302,7 @@ BEGIN
     #instChildEncoder(execute := #tempRunChildEnc,
                       fieldCount := #CHILD_FIELD_COUNT,
                       includeDefaults := FALSE,
-                      fieldsPerCycle := #CHILD_FIELD_COUNT,
+                      fieldsPerCycle := #MAX_FIELDS_PER_SCAN,
                       fields := #statTxChildFields,
                       payloadBuffer := #statDummyBuf,
                       buffer := #statPayloadBuf);
@@ -309,7 +310,7 @@ BEGIN
     #instParentEncoder(execute := #tempRunParentEnc,
                        fieldCount := #PARENT_FIELD_COUNT,
                        includeDefaults := FALSE,
-                       fieldsPerCycle := #PARENT_FIELD_COUNT,
+                       fieldsPerCycle := #MAX_FIELDS_PER_SCAN,
                        fields := #statTxParentFields,
                        payloadBuffer := #statPayloadBuf,
                        buffer := #statWireBuf);
@@ -319,7 +320,7 @@ BEGIN
                        messageLength := #statEncodedLen,
                        fieldCount := #PARENT_FIELD_COUNT,
                        allowUnknownFields := TRUE,
-                       fieldsPerCycle := #PARENT_FIELD_COUNT,
+                       fieldsPerCycle := #MAX_FIELDS_PER_SCAN,
                        buffer := #statWireBuf,
                        fields := #statRxParentFields);
 
@@ -328,7 +329,7 @@ BEGIN
                       messageLength := #statRxParentFields[#IDX_PARENT_READING].bytesLength,
                       fieldCount := #CHILD_FIELD_COUNT,
                       allowUnknownFields := TRUE,
-                      fieldsPerCycle := #CHILD_FIELD_COUNT,
+                      fieldsPerCycle := #MAX_FIELDS_PER_SCAN,
                       buffer := #statWireBuf,
                       fields := #statRxChildFields);
   END_REGION

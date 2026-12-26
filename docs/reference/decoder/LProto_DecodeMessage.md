@@ -66,4 +66,4 @@ Exposed via `diagnostics.stateNumber` when an error occurs (do not inspect inter
 
 | Version | Date | Author | Changes |
 | :--- | :--- | :--- | :--- |
-| `001.000.000` | 2026-12-25 | L. Hedeby | Initial release |
+| `0.1.0` | 2026-12-25 | L. Hedeby | Initial PoC release |
