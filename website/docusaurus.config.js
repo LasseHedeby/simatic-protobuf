@@ -15,7 +15,6 @@ const config = {
   trailingSlash: false,
 
   onBrokenLinks: 'throw',
-  onBrokenMarkdownLinks: 'throw',
 
   i18n: {
     defaultLocale: 'en',
@@ -27,6 +26,9 @@ const config = {
     // with the offline WeasyPrint PDF manual and TIA Portal Shift+F1 builder.
     format: 'md',
     mermaid: true,
+    hooks: {
+      onBrokenMarkdownLinks: 'throw',
+    },
   },
 
   themes: ['@docusaurus/theme-mermaid'],
