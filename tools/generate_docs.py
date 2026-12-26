@@ -391,9 +391,10 @@ def render_block_svg(doc: BlockDoc) -> str:
     for idx, (pname, pdtype, is_inout) in enumerate(left_rows):
         cy = pins_top + (idx * row_h) + (row_h / 2) + 4
         if not pname and is_inout:
-            # Subtle dashed InOut separator inside left half
+            # Subtle dashed InOut separator on the left side only so it never crosses right-side pins
+            sep_end_x = box_x + min(int(box_w * 0.44), int(max_left_name * char_sans) + 20)
             svg += [
-                f'  <line x1="{box_x + 6}" y1="{cy:.1f}" x2="{box_x + box_w - 6}" y2="{cy:.1f}" '
+                f'  <line x1="{box_x + 6}" y1="{cy:.1f}" x2="{sep_end_x}" y2="{cy:.1f}" '
                 f'stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3" />',
                 f'  <text x="{box_x + 8}" y="{cy - 3:.1f}" text-anchor="start" class="sep-lbl">InOut</text>',
             ]
