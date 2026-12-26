@@ -25,7 +25,8 @@ Designed without `Variant` formal parameters, recursion, dynamic memory allocati
 
 ```text
 simatic-protobuf/
-├── docs/                  # Single-source Markdown docs (MkDocs Material + PDF manual + TIA Shift+F1)
+├── docs/                  # Single-source Markdown + SVG schematics (Docusaurus + PDF manual + TIA Shift+F1)
+├── website/               # Docusaurus v3 site configuration (deployed to GitHub Pages)
 ├── src/LProto/
 │   ├── 01_Types/          # LProto_typeDiagnostics.udt, LProto_typeField.udt
 │   ├── 02_Encoder/        # Pure encoder FCs + LProto_EncodeMessage FB
@@ -35,9 +36,8 @@ simatic-protobuf/
 │   └── ExampleTelemetryCodec.scl  # Standalone TIA Portal round-trip demo FB
 ├── tools/
 │   ├── check_scl_style.py     # Automated SIMATIC SCL compliance linter (run in CI)
-│   ├── generate_docs.py       # Extracts API reference Markdown directly from .scl/.udt
+│   ├── generate_docs.py       # Extracts API reference Markdown & SVG schematics from .scl/.udt
 │   └── build_release_docs.py  # Builds Offline Manual PDF + TIA Shift+F1 UserDoc ZIP
-├── mkdocs.yml
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 └── LICENSE                # MIT License

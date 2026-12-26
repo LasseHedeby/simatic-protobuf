@@ -15,4 +15,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PLCopen single-shot asynchronous decoder FB `LProto_DecodeMessage` with zero-copy `startOffset`/`messageLength` sub-message slicing and configurable `allowUnknownFields`.
 - Standalone round-trip example (`examples/telemetry.proto` and `examples/ExampleTelemetryCodec.scl`).
 - Automated SIMATIC SCL compliance linter (`tools/check_scl_style.py`) and GitHub Actions CI workflow (`.github/workflows/lint.yml`).
-- Single-source documentation pipeline (`docs/`, `mkdocs.yml`, `tools/generate_docs.py`, `tools/build_release_docs.py`) with GitHub Pages deployment (`.github/workflows/docs.yml`) and release packaging (`.github/workflows/release.yml`) for offline PDF manual and TIA Portal `Shift+F1` `UserDocumentation`.
+- Single-source documentation pipeline (`docs/`, `website/` Docusaurus v3, `tools/generate_docs.py` with Siemens-style SVG block schematics, `tools/build_release_docs.py`) with GitHub Pages deployment (`.github/workflows/docs.yml`) and release packaging (`.github/workflows/release.yml`) for offline PDF manual and TIA Portal `Shift+F1` `UserDocumentation`.

@@ -9,12 +9,14 @@ System/
 Tmp/
 UserFiles/
 
-# Python / tooling / generated doc builds
+# Python / Node / generated doc builds
 __pycache__/
 *.py[cod]
 .venv/
-site/
 dist/
+website/node_modules/
+website/build/
+website/.docusaurus/
 
 # OS & Editor files
 .DS_Store

@@ -1,0 +1,33 @@
+/* Siemens-inspired teal accent palette for simatic-protobuf (LProto) */
+:root {
+  --ifm-color-primary: #007d87;
+  --ifm-color-primary-dark: #00707a;
+  --ifm-color-primary-darker: #006a73;
+  --ifm-color-primary-darkest: #00575e;
+  --ifm-color-primary-light: #008a94;
+  --ifm-color-primary-lighter: #00909b;
+  --ifm-color-primary-lightest: #00a3b0;
+  --ifm-code-font-size: 92%;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #26b6bf;
+  --ifm-color-primary-dark: #22a4ac;
+  --ifm-color-primary-darker: #209ba2;
+  --ifm-color-primary-darkest: #1a7f86;
+  --ifm-color-primary-light: #35c3cc;
+  --ifm-color-primary-lighter: #40c7cf;
+  --ifm-color-primary-lightest: #5fd1d8;
+}
+
+/* Keep auto-generated TIA Portal SVG block schematics crisp and centered */
+article img[src$='.svg'] {
+  display: block;
+  margin: 1rem auto;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 0.4rem;
+}
