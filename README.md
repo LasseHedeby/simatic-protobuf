@@ -1,13 +1,23 @@
-# simatic-protobuf (`LProto`)
+<p align="center">
+  <img src="docs/assets/logo.png" alt="simatic-protobuf (LProto) logo" width="160" />
+</p>
 
-[![Release](https://img.shields.io/github/v/release/LasseHedeby/simatic-protobuf?label=Release&color=009999)](https://github.com/LasseHedeby/simatic-protobuf/releases/latest)
-[![Platform: Siemens SIMATIC S7-1500](https://img.shields.io/badge/Platform-Siemens%20SIMATIC%20S7--1500-009999?logo=siemens&logoColor=white)](https://lassehedeby.github.io/simatic-protobuf/getting-started)
-[![Language: SCL](https://img.shields.io/badge/Language-SCL%20(IEC%2061131--3)-007d87)](src/LProto)
-[![SIMATIC SCL Style & Compliance](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml/badge.svg)](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml)
-[![Docs](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/docs.yml/badge.svg)](https://lassehedeby.github.io/simatic-protobuf/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<h1 align="center">simatic-protobuf (<code>LProto</code>)</h1>
 
-A deterministic, TIA Portal-native **Protocol Buffers (proto3)** encoder and decoder library in Structured Control Language (SCL) for **Siemens SIMATIC S7-1500** PLCs.
+<p align="center">
+  Deterministic <strong>Protocol Buffers (proto3)</strong> encoder and decoder library in SCL for <strong>Siemens SIMATIC S7-1500</strong> PLCs.
+</p>
+
+<p align="center">
+  <a href="https://github.com/LasseHedeby/simatic-protobuf/releases/latest"><img src="https://img.shields.io/github/v/release/LasseHedeby/simatic-protobuf?label=Release&color=009999" alt="Release" /></a>
+  <a href="https://lassehedeby.github.io/simatic-protobuf/getting-started"><img src="https://img.shields.io/badge/Platform-Siemens%20SIMATIC%20S7--1500-009999?logo=siemens&logoColor=white" alt="Platform: Siemens SIMATIC S7-1500" /></a>
+  <a href="src/LProto"><img src="https://img.shields.io/badge/Language-SCL%20(IEC%2061131--3)-007d87" alt="Language: SCL" /></a>
+  <a href="https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml"><img src="https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml/badge.svg" alt="SIMATIC SCL Style & Compliance" /></a>
+  <a href="https://lassehedeby.github.io/simatic-protobuf/"><img src="https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/docs.yml/badge.svg" alt="Docs" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+</p>
+
+---
 
 Designed without `Variant` formal parameters, recursion, dynamic memory allocation, or legacy marker memory (`%M`), and engineered to comply with the **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and **SIMATIC PLC Clean Code Guidelines V1.0** (`CC001`–`CC029`).
 

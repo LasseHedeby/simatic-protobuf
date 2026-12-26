@@ -5,7 +5,7 @@ const { themes: prismThemes } = require('prism-react-renderer');
 const config = {
   title: 'simatic-protobuf (LProto)',
   tagline: 'Deterministic Protocol Buffers (proto3) encoder & decoder in SCL for SIMATIC S7-1500',
-  favicon: 'img/favicon.svg',
+  favicon: 'img/logo.png',
 
   url: 'https://lassehedeby.github.io',
   baseUrl: '/simatic-protobuf/',
@@ -62,7 +62,7 @@ const config = {
         title: 'LProto',
         logo: {
           alt: 'LProto Logo',
-          src: 'img/favicon.svg',
+          src: 'img/logo.png',
         },
         items: [
           { to: '/getting-started', label: 'Getting Started', position: 'left' },

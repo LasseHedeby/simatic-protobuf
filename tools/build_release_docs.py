@@ -164,8 +164,14 @@ p > img {
 }
 .cover {
   text-align: left;
-  padding-top: 45mm;
+  padding-top: 28mm;
   page-break-after: always;
+}
+.cover-logo {
+  width: 34mm;
+  height: 34mm;
+  display: block;
+  margin-bottom: 10mm;
 }
 .cover-badge {
   display: inline-block;
@@ -324,8 +330,16 @@ def build_manual_pdf(version: str, docs: list[BlockDoc], out_pdf: pathlib.Path, 
         DOCS_ROOT / "reference" / "status-codes.md",
     ]
 
+    logo_path = DOCS_ROOT / "assets" / "logo.png"
+    logo_tag = (
+        f'<img class="cover-logo" src="{logo_path.resolve().as_uri()}" alt="LProto Logo" />'
+        if logo_path.exists()
+        else ""
+    )
+
     parts = [
         f"""<div class="cover">
+  {logo_tag}
   <span class="cover-badge">SIEMENS SIMATIC S7-1500 SCL LIBRARY</span>
   <h1>simatic-protobuf (LProto)</h1>
   <div class="cover-sub">Deterministic Protocol Buffers (proto3) Encoder &amp; Decoder</div>
