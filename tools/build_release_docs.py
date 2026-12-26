@@ -115,12 +115,20 @@ th {
   color: #004d55;
   font-weight: bold;
 }
+tr {
+  page-break-inside: avoid;
+}
 code {
   font-family: "DejaVu Sans Mono", monospace;
   font-size: 8.5pt;
   background: #f6f8fa;
   padding: 1pt 3pt;
   border-radius: 2pt;
+}
+h1 code, h2 code, h3 code {
+  font-size: inherit;
+  background: transparent;
+  padding: 0;
 }
 pre {
   background: #f6f8fa;
@@ -269,6 +277,7 @@ def md_to_html(md_text: str, require_mermaid: bool = False) -> str:
     return markdown.markdown(
         cleaned,
         extensions=["tables", "fenced_code", "toc", "sane_lists"],
+        tab_length=2,
     )
 
 
