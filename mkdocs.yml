@@ -1,0 +1,81 @@
+site_name: simatic-protobuf (LProto)
+site_description: Deterministic Protocol Buffers (proto3) encoder and decoder library in SCL for Siemens SIMATIC S7-1500 PLCs.
+site_url: https://lassehedeby.github.io/simatic-protobuf/
+repo_name: LasseHedeby/simatic-protobuf
+repo_url: https://github.com/LasseHedeby/simatic-protobuf
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - toc:
+      permalink: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - Guides:
+      - Wire Format & Internals: guides/wire-format.md
+      - Bytes & Embedded Sub-Messages: guides/embedded-messages.md
+      - Telemetry Walkthrough: examples/telemetry-walkthrough.md
+  - API Reference:
+      - Overview: reference/index.md
+      - Status & Error Codes: reference/status-codes.md
+      - PLC Data Types:
+          - LProto_typeDiagnostics: reference/types/LProto_typeDiagnostics.md
+          - LProto_typeField: reference/types/LProto_typeField.md
+      - Encoder Blocks:
+          - LProto_EncodeMessage: reference/encoder/LProto_EncodeMessage.md
+          - LProto_EncodeField: reference/encoder/LProto_EncodeField.md
+          - LProto_EncodeVarint: reference/encoder/LProto_EncodeVarint.md
+          - LProto_ConvertZigZag: reference/encoder/LProto_ConvertZigZag.md
+          - LProto_EncodeFixed32: reference/encoder/LProto_EncodeFixed32.md
+          - LProto_EncodeFixed64: reference/encoder/LProto_EncodeFixed64.md
+          - LProto_EncodeString: reference/encoder/LProto_EncodeString.md
+          - LProto_EncodeBytes: reference/encoder/LProto_EncodeBytes.md
+      - Decoder Blocks:
+          - LProto_DecodeMessage: reference/decoder/LProto_DecodeMessage.md
+          - LProto_DecodeField: reference/decoder/LProto_DecodeField.md
+          - LProto_DecodeVarint: reference/decoder/LProto_DecodeVarint.md
+          - LProto_ConvertUnZigZag: reference/decoder/LProto_ConvertUnZigZag.md
+          - LProto_DecodeFixed32: reference/decoder/LProto_DecodeFixed32.md
+          - LProto_DecodeFixed64: reference/decoder/LProto_DecodeFixed64.md
+          - LProto_DecodeString: reference/decoder/LProto_DecodeString.md
+          - LProto_DecodeBytes: reference/decoder/LProto_DecodeBytes.md
+          - LProto_FindFieldIndex: reference/decoder/LProto_FindFieldIndex.md
+          - LProto_SkipUnknownField: reference/decoder/LProto_SkipUnknownField.md

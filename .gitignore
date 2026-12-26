@@ -9,10 +9,12 @@ System/
 Tmp/
 UserFiles/
 
-# Python / tooling
+# Python / tooling / generated doc builds
 __pycache__/
 *.py[cod]
 .venv/
+site/
+dist/
 
 # OS & Editor files
 .DS_Store

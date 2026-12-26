@@ -20,3 +20,6 @@ jobs:
 
       - name: Run SIMATIC SCL style & Clean Code check
         run: python3 tools/check_scl_style.py src/ examples/
+
+      - name: Verify API reference docs are in sync with src/LProto/
+        run: python3 tools/generate_docs.py --check

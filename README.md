@@ -1,6 +1,7 @@
 # simatic-protobuf (`LProto`)
 
 [![SIMATIC SCL Style & Compliance](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml/badge.svg)](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/lint.yml)
+[![Docs](https://github.com/LasseHedeby/simatic-protobuf/actions/workflows/docs.yml/badge.svg)](https://lassehedeby.github.io/simatic-protobuf/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A deterministic, TIA Portal-native **Protocol Buffers (proto3)** encoder and decoder library in Structured Control Language (SCL) for **Siemens SIMATIC S7-1500** PLCs.
@@ -24,6 +25,7 @@ Designed without `Variant` formal parameters, recursion, dynamic memory allocati
 
 ```text
 simatic-protobuf/
+├── docs/                  # Single-source Markdown docs (MkDocs Material + PDF manual + TIA Shift+F1)
 ├── src/LProto/
 │   ├── 01_Types/          # LProto_typeDiagnostics.udt, LProto_typeField.udt
 │   ├── 02_Encoder/        # Pure encoder FCs + LProto_EncodeMessage FB
@@ -32,11 +34,24 @@ simatic-protobuf/
 │   ├── telemetry.proto            # Sample proto3 schema with nested sub-message & bytes
 │   └── ExampleTelemetryCodec.scl  # Standalone TIA Portal round-trip demo FB
 ├── tools/
-│   └── check_scl_style.py # Automated SIMATIC SCL compliance linter (run in CI)
+│   ├── check_scl_style.py     # Automated SIMATIC SCL compliance linter (run in CI)
+│   ├── generate_docs.py       # Extracts API reference Markdown directly from .scl/.udt
+│   └── build_release_docs.py  # Builds Offline Manual PDF + TIA Shift+F1 UserDoc ZIP
+├── mkdocs.yml
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 └── LICENSE                # MIT License
 ```
+
+---
+
+## Documentation
+
+- **Online Documentation (GitHub Pages):** https://lassehedeby.github.io/simatic-protobuf/
+- **Offline Engineering Manual & TIA Portal `Shift+F1` Help:** Every tagged [GitHub Release](https://github.com/LasseHedeby/simatic-protobuf/releases) ships:
+  - `LProto_vX.Y.Z_Sources.zip` — TIA Portal import-ready `.udt`/`.scl` sources & example
+  - `LProto_vX.Y.Z_Manual.pdf` — Complete offline engineering manual
+  - `LProto_vX.Y.Z_TIA_UserDoc.zip` — Pre-structured `UserFiles/UserDocumentation/en-US/` bundle for native **`Shift+F1`** block help inside TIA Portal
 
 ---
 
