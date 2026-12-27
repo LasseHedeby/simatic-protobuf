@@ -160,7 +160,7 @@ See [`examples/telemetry.proto`](examples/telemetry.proto) and [`examples/Exampl
 - **Strings:** S7 `String[64]` maps directly to UTF-8 for 7-bit ASCII characters (`0x00`–`0x7F`). Multi-byte UTF-8 transcoding is not included in `v0.1.0`.
 - **Untrusted Floats:** When decoding `float` / `double` values from untrusted networks, validate `realValue`/`lrealValue` with `IS_VALID` before downstream arithmetic to guard against IEEE 754 `NaN` or `±Inf`.
 - **Repeated Fields:** Scalar fields repeated on the wire follow proto3's "last value wins" semantics. Packed repeated arrays are planned for a future release.
-- **Named Value Data Types (`nvt*`):** `v0.1.0` uses `USInt`/`DInt` constants for broad TIA Portal compatibility (V16+). On TIA Portal V19+ Software Units, `FIELD_*` and `STEP_*` constants can optionally be migrated to `LProto_nvtFieldType` / `LProto_nvtEncodeStep` (`PLC-DA019`).
+- **Named Value Data Types (`nvt*`):** `v0.1.x` uses `USInt`/`UInt` constants for broad TIA Portal compatibility (V16+). On TIA Portal V19+ Software Units, `FIELD_*` and `STEP_*` constants can optionally be migrated to `LProto_nvtFieldType` / `LProto_nvtEncodeStep` (`PLC-DA019`).
 
 ---
 

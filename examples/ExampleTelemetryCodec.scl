@@ -31,7 +31,7 @@ VERSION : 0.1
     instParentEncoder : "LProto_EncodeMessage";
     instParentDecoder : "LProto_DecodeMessage";
     instChildDecoder : "LProto_DecodeMessage";
-    statStep : DInt := 0;
+    statStep : UInt := 0;
     statDone : Bool;
     statBusy : Bool;
     statError : Bool;
@@ -57,14 +57,14 @@ VERSION : 0.1
   END_VAR
 
   VAR CONSTANT
-    STEP_IDLE : DInt := 0;
-    STEP_ENCODE_CHILD : DInt := 1000;
-    STEP_ENCODE_PARENT : DInt := 1010;
-    STEP_DECODE_PARENT : DInt := 2000;
-    STEP_DECODE_CHILD : DInt := 2010;
-    STEP_DONE : DInt := 50000;
-    STEP_ERR_GENERIC : DInt := 60000;
-    STEP_ERR_SUBFUNC : DInt := 60100;
+    STEP_IDLE : UInt := 0;
+    STEP_ENCODE_CHILD : UInt := 1000;
+    STEP_ENCODE_PARENT : UInt := 1010;
+    STEP_DECODE_PARENT : UInt := 2000;
+    STEP_DECODE_CHILD : UInt := 2010;
+    STEP_DONE : UInt := 50000;
+    STEP_ERR_GENERIC : UInt := 60000;
+    STEP_ERR_SUBFUNC : UInt := 60100;
     STATUS_OK : Word := 16#0000;
     STATUS_NO_CALL : Word := 16#7000;
     STATUS_FIRST_CALL : Word := 16#7001;
@@ -123,6 +123,7 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC example
+    // 0.1.2       | 2026-12-27 | L. Hedeby        | Apply CC023: UInt step numbers & per-step REGIONs
     //=======================================================================
   END_REGION Description header
 
@@ -140,10 +141,12 @@ BEGIN
     #tempRunChildDec := FALSE;
   END_REGION
 
-  REGION State machine
+  REGION ===== STATE MACHINE =====
     CASE #statStep OF
       #STEP_IDLE:
-        REGION ===== 0-999: IDLE =====
+        REGION ===== IDLE =====
+        END_REGION
+        REGION 0 : Idle
           IF #tempStartReq THEN
             #statDone := FALSE;
             #statBusy := TRUE;
@@ -152,7 +155,7 @@ BEGIN
             #statEncodedLen := #ZERO_LENGTH;
             #statDiagnostics.status := #STATUS_NO_CALL;
             #statDiagnostics.subfunctionStatus := #SUBSTATUS_NONE;
-            #statDiagnostics.stateNumber := #STEP_IDLE;
+            #statDiagnostics.stateNumber := UINT_TO_DINT(#STEP_IDLE);
 
             // Populate child SensorReading fields
             #statTxChildFields[#IDX_CHILD_TEMP].fieldNumber := #TAG_CHILD_TEMP;
@@ -196,8 +199,10 @@ BEGIN
           END_IF;
         END_REGION
 
+        REGION ===== BOTTOM-UP ENCODING =====
+        END_REGION
       #STEP_ENCODE_CHILD:
-        REGION ===== 1000-1999: BOTTOM-UP ENCODING =====
+        REGION 1000 : Encode child SensorReading
           #statStatus := #STATUS_SUBSEQUENT;
           #tempRunChildEnc := TRUE;
 
@@ -229,19 +234,23 @@ BEGIN
         END_REGION
 
       #STEP_ENCODE_PARENT:
-        #statStatus := #STATUS_SUBSEQUENT;
-        #tempRunParentEnc := TRUE;
+        REGION 1010 : Encode parent TelemetryEnvelope
+          #statStatus := #STATUS_SUBSEQUENT;
+          #tempRunParentEnc := TRUE;
 
-        IF #instParentEncoder.done THEN
-          #statEncodedLen := #instParentEncoder.encodedLength;
-          #statStep := #STEP_DECODE_PARENT;
-        ELSIF #instParentEncoder.error THEN
-          #statDiagnostics := #instParentEncoder.diagnostics;
-          #statStep := #STEP_ERR_SUBFUNC;
-        END_IF;
+          IF #instParentEncoder.done THEN
+            #statEncodedLen := #instParentEncoder.encodedLength;
+            #statStep := #STEP_DECODE_PARENT;
+          ELSIF #instParentEncoder.error THEN
+            #statDiagnostics := #instParentEncoder.diagnostics;
+            #statStep := #STEP_ERR_SUBFUNC;
+          END_IF;
+        END_REGION
 
+        REGION ===== TOP-DOWN DECODING =====
+        END_REGION
       #STEP_DECODE_PARENT:
-        REGION ===== 2000-2999: ZERO-COPY TOP-DOWN DECODING =====
+        REGION 2000 : Decode parent TelemetryEnvelope
           #statStatus := #STATUS_SUBSEQUENT;
           #tempRunParentDec := TRUE;
 
@@ -258,39 +267,47 @@ BEGIN
         END_REGION
 
       #STEP_DECODE_CHILD:
-        #statStatus := #STATUS_SUBSEQUENT;
-        #tempRunChildDec := TRUE;
+        REGION 2010 : Decode child SensorReading
+          #statStatus := #STATUS_SUBSEQUENT;
+          #tempRunChildDec := TRUE;
 
-        IF #instChildDecoder.done THEN
-          #statStep := #STEP_DONE;
-        ELSIF #instChildDecoder.error THEN
-          #statDiagnostics := #instChildDecoder.diagnostics;
-          #statStep := #STEP_ERR_SUBFUNC;
-        END_IF;
+          IF #instChildDecoder.done THEN
+            #statStep := #STEP_DONE;
+          ELSIF #instChildDecoder.error THEN
+            #statDiagnostics := #instChildDecoder.diagnostics;
+            #statStep := #STEP_ERR_SUBFUNC;
+          END_IF;
+        END_REGION
 
+        REGION ===== DONE =====
+        END_REGION
       #STEP_DONE:
-        REGION ===== 50000: DONE =====
+        REGION 50000 : Round-trip finished
           #statBusy := FALSE;
           #statDone := TRUE;
           #statStatus := #STATUS_OK;
           #statStep := #STEP_IDLE;
         END_REGION
 
+        REGION ===== ERROR =====
+        END_REGION
+      #STEP_ERR_GENERIC:
+        REGION 60000 : Undefined state error
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.status := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.stateNumber := UINT_TO_DINT(#statStep);
+          #statStep := #STEP_IDLE;
+        END_REGION
+
       #STEP_ERR_SUBFUNC:
-        REGION ===== 60000-65000: ERROR HANDLING =====
+        REGION 60100 : Subfunction error
           #statBusy := FALSE;
           #statError := TRUE;
           #statStatus := #statDiagnostics.status;
           #statStep := #STEP_IDLE;
         END_REGION
-
-      #STEP_ERR_GENERIC:
-        #statBusy := FALSE;
-        #statError := TRUE;
-        #statStatus := #ERR_UNDEFINED_STATE;
-        #statDiagnostics.status := #ERR_UNDEFINED_STATE;
-        #statDiagnostics.stateNumber := #statStep;
-        #statStep := #STEP_IDLE;
 
       ELSE
         #statStep := #STEP_ERR_GENERIC;

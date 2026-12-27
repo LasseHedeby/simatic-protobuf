@@ -71,3 +71,4 @@ Exposed via `diagnostics.stateNumber` when an error occurs (do not inspect inter
 | Version | Date | Author | Changes |
 | :--- | :--- | :--- | :--- |
 | `0.1.0` | 2026-12-25 | L. Hedeby | Initial PoC release |
+| `0.1.2` | 2026-12-27 | L. Hedeby | Apply CC023: UInt step numbers & per-step REGIONs |

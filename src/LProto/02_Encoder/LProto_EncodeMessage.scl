@@ -25,7 +25,7 @@ VERSION : 0.1
 
   VAR
     instExecuteEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
-    statStep : DInt := 0;
+    statStep : UInt := 0;
     statDone : Bool;
     statBusy : Bool;
     statError : Bool;
@@ -54,13 +54,13 @@ VERSION : 0.1
   END_VAR
 
   VAR CONSTANT
-    STEP_IDLE : DInt := 0;
-    STEP_VALIDATE : DInt := 1000;
-    STEP_ENCODE_BATCH : DInt := 2000;
-    STEP_DONE : DInt := 50000;
-    STEP_ERR_GENERIC : DInt := 60000;
-    STEP_ERR_PARAMETER : DInt := 60100;
-    STEP_ERR_ENCODING : DInt := 60200;
+    STEP_IDLE : UInt := 0;
+    STEP_VALIDATE : UInt := 1000;
+    STEP_ENCODE_BATCH : UInt := 2000;
+    STEP_DONE : UInt := 50000;
+    STEP_ERR_GENERIC : UInt := 60000;
+    STEP_ERR_PARAMETER : UInt := 60100;
+    STEP_ERR_ENCODING : UInt := 60200;
     STATUS_EXECUTION_OK : Word := 16#0000;
     STATUS_NO_CALL : Word := 16#7000;
     STATUS_FIRST_CALL : Word := 16#7001;
@@ -93,6 +93,7 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release (with payloadBuffer support)
+    // 0.1.2       | 2026-12-27 | L. Hedeby        | Apply CC023: UInt step numbers & per-step REGIONs
     //=======================================================================
   END_REGION Description header
 
@@ -109,11 +110,13 @@ BEGIN
     #tempFieldStatus := #STATUS_EXECUTION_OK;
   END_REGION
 
-  REGION State machine
+  REGION ===== STATE MACHINE =====
     // Single authoritative state-mutation block (CC025)
     CASE #statStep OF
       #STEP_IDLE:
-        REGION ===== 0-999: IDLE =====
+        REGION ===== IDLE =====
+        END_REGION
+        REGION 0 : Idle
           IF #tempStartRequest THEN
             // Latch inputs and reset diagnostics on each new command (PLC-DA012)
             #statDone := FALSE;
@@ -123,7 +126,7 @@ BEGIN
             #statEncodedLength := #ZERO_LENGTH;
             #statDiagnostics.status := #STATUS_NO_CALL;
             #statDiagnostics.subfunctionStatus := #SUBSTATUS_NONE;
-            #statDiagnostics.stateNumber := #STEP_IDLE;
+            #statDiagnostics.stateNumber := UINT_TO_DINT(#STEP_IDLE);
             #statRemainingFields := #fieldCount;
             #statFieldsPerCycle := #fieldsPerCycle;
             #statIncludeDefaults := #includeDefaults;
@@ -135,8 +138,10 @@ BEGIN
           END_IF;
         END_REGION
 
+        REGION ===== VALIDATION =====
+        END_REGION
       #STEP_VALIDATE:
-        REGION ===== 1000-1999: VALIDATION =====
+        REGION 1000 : Validate parameters and bounds
           #statStatus := #STATUS_SUBSEQUENT_CALL;
           #statBufferLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
           #tempMaxFields := (#tempFieldUpper - #tempFieldLower) + #ARRAY_LEN_OFFSET;
@@ -147,7 +152,7 @@ BEGIN
           IF NOT #tempIsCountValid
             OR NOT #tempIsBatchValid
           THEN
-            #statDiagnostics.stateNumber := #statStep;
+            #statDiagnostics.stateNumber := UINT_TO_DINT(#statStep);
             #statStep := #STEP_ERR_PARAMETER;
           ELSIF (#statRemainingFields = #ZERO_LENGTH) THEN
             #statEncodedLength := #ZERO_LENGTH;
@@ -159,8 +164,10 @@ BEGIN
           END_IF;
         END_REGION
 
+        REGION ===== FIELD ENCODING =====
+        END_REGION
       #STEP_ENCODE_BATCH:
-        REGION ===== 2000-2999: FIELD ENCODING =====
+        REGION 2000 : Encode field batch
           #statStatus := #STATUS_SUBSEQUENT_CALL;
           IF (#statRemainingFields < #statFieldsPerCycle) THEN
             #tempBatchSize := #statRemainingFields;
@@ -192,7 +199,7 @@ BEGIN
           IF (#tempFieldStatus <> #STATUS_EXECUTION_OK) THEN
             #statDiagnostics.status := #tempFieldStatus;
             #statDiagnostics.subfunctionStatus := WORD_TO_DWORD(#tempFieldStatus);
-            #statDiagnostics.stateNumber := #statStep;
+            #statDiagnostics.stateNumber := UINT_TO_DINT(#statStep);
             #statStep := #STEP_ERR_ENCODING;
           ELSIF (#statRemainingFields <= #ZERO_LENGTH) THEN
             #statEncodedLength := #statWriteIdx - #statBufferLower;
@@ -200,16 +207,30 @@ BEGIN
           END_IF;
         END_REGION
 
+        REGION ===== DONE =====
+        END_REGION
       #STEP_DONE:
-        REGION ===== 50000: DONE =====
+        REGION 50000 : Encoding finished
           #statBusy := FALSE;
           #statDone := TRUE;
           #statStatus := #STATUS_EXECUTION_OK;
           #statStep := #STEP_IDLE;
         END_REGION
 
+        REGION ===== ERROR =====
+        END_REGION
+      #STEP_ERR_GENERIC:
+        REGION 60000 : Undefined state error
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.status := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.stateNumber := UINT_TO_DINT(#statStep);
+          #statStep := #STEP_IDLE;
+        END_REGION
+
       #STEP_ERR_PARAMETER:
-        REGION ===== 60000-65000: ERROR HANDLING =====
+        REGION 60100 : Invalid parameter error
           #statBusy := FALSE;
           #statError := TRUE;
           #statStatus := #ERR_INVALID_PARAMETER;
@@ -218,18 +239,12 @@ BEGIN
         END_REGION
 
       #STEP_ERR_ENCODING:
-        #statBusy := FALSE;
-        #statError := TRUE;
-        #statStatus := #statDiagnostics.status;
-        #statStep := #STEP_IDLE;
-
-      #STEP_ERR_GENERIC:
-        #statBusy := FALSE;
-        #statError := TRUE;
-        #statStatus := #ERR_UNDEFINED_STATE;
-        #statDiagnostics.status := #ERR_UNDEFINED_STATE;
-        #statDiagnostics.stateNumber := #statStep;
-        #statStep := #STEP_IDLE;
+        REGION 60200 : Field encoding error
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #statDiagnostics.status;
+          #statStep := #STEP_IDLE;
+        END_REGION
 
       ELSE
         #statStep := #STEP_ERR_GENERIC;

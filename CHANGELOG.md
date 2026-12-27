@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-27
+
+### Changed
+- Adopted updated **CC023** state-machine conventions across `LProto_EncodeMessage`, `LProto_DecodeMessage`, and `ExampleTelemetryCodec`:
+  - Changed `#statStep` and all `STEP_*` constants from `DInt` to `UInt` (`0..65535`), using `UINT_TO_DINT(...)` when writing `LProto_typeDiagnostics.stateNumber` (`PLC-DA015`).
+  - Added empty ALL-CAPS category divider regions (`REGION ===== CATEGORY =====` / `END_REGION`) and wrapped every individual state-machine step in a dedicated `REGION <Step number> : <Description>` block for TIA Portal Content Window navigation.
+
 ## [0.1.1] - 2026-12-26
 
 ### Changed
