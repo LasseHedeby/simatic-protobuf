@@ -167,3 +167,5 @@ See [`examples/telemetry.proto`](examples/telemetry.proto) and [`examples/Exampl
 ## License
 
 Released under the [MIT License](LICENSE).
+
+*Siemens, SIMATIC, S7-1200, S7-1500, STEP 7, TIA Portal, and WinCC Unified are registered trademarks of Siemens AG. This repository is an independent engineering project and is not affiliated with, endorsed by, or sponsored by Siemens AG.*
