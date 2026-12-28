@@ -124,6 +124,7 @@ BEGIN
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC example
     // 0.1.2       | 2026-12-27 | L. Hedeby        | Apply CC023: UInt step numbers & per-step REGIONs
+    // 0.1.3       | 2026-12-28 | L. Hedeby        | Document mandatory CASE sequence dispatch (CC030)
     //=======================================================================
   END_REGION Description header
 
@@ -142,6 +143,7 @@ BEGIN
   END_REGION
 
   REGION ===== STATE MACHINE =====
+    // Application/machine sequences strictly use CASE with ELSE for 1-step-per-scan determinism (CC030)
     CASE #statStep OF
       #STEP_IDLE:
         REGION ===== IDLE =====

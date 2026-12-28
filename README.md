@@ -22,14 +22,14 @@
 > [!WARNING]
 > **Prototype / Proof of Concept (`v0.1.x`):** This library is an early prototype and is **not ready for production deployment**. Interfaces, wire-handling behavior, and error codes may change, and it has not been qualified for live industrial or safety-relevant environments. Thoroughly test in PLCSIM / bench hardware before any operational use.
 
-Designed without `Variant` formal parameters, recursion, dynamic memory allocation, or legacy marker memory (`%M`), and engineered to comply with the official **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and the author's [**SIMATIC PLC Clean Code Guidelines V1.0**](https://github.com/LasseHedeby/siemens-simatic-agentic-skills/blob/main/docs/Clean-Code.md) (`CC001`–`CC029`).
+Designed without `Variant` formal parameters, recursion, dynamic memory allocation, or legacy marker memory (`%M`), and engineered to comply with the official **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and the author's [**SIMATIC PLC Clean Code Guidelines V1.0**](https://github.com/LasseHedeby/siemens-simatic-agentic-skills/blob/main/docs/Clean-Code.md) (`CC001`–`CC030`).
 
 ---
 
 ## Key Features
 
 - **Proto3 Wire-Format Encoder & Decoder:** Supports `int32`/`int64`/`enum`, `uint32`/`uint64`, ZigZag `sint32`/`sint64`, `bool`, little-endian IEEE 754 `float` (`Real`) and `double` (`LReal`), `string` (`String[64]`), raw `bytes`, and **embedded sub-messages**.
-- **PLCopen Single-Shot Asynchronous FBs:** `LProto_EncodeMessage` and `LProto_DecodeMessage` implement standard `execute` → `done`/`busy`/`error`/`status`/`diagnostics` interfaces with configurable `fieldsPerCycle` chunking to protect OB1 cycle time.
+- **PLCopen Single-Shot Asynchronous FBs:** `LProto_EncodeMessage` and `LProto_DecodeMessage` implement standard `execute` → `done`/`busy`/`error`/`status`/`diagnostics` interfaces with single-scan completion for small messages (`fieldCount <= fieldsPerCycle`, per `CC030`) and bounded `fieldsPerCycle` chunking for large messages to protect OB1 cycle time.
 - **Zero-Copy Embedded Sub-Message Decoding:** `LProto_DecodeMessage` accepts `startOffset` and `messageLength`, allowing nested sub-messages to be decoded directly from the parent RX buffer without copying or recursion.
 - **Forward-Compatible Decoding:** Unknown wire fields (wire types `0`, `1`, `2`, `5`) are skipped safely when `allowUnknownFields := TRUE` (or rejected with `16#8406` in strict mode).
 - **Composable Pure Primitives:** Every wire-format helper (`LProto_EncodeVarint`, `LProto_DecodeVarint`, `LProto_EncodeFixed32`, etc.) is a pure `FC` that can also be called directly from schema-specific FBs when zero union-struct overhead is preferred.

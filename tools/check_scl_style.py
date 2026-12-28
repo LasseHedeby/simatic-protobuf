@@ -3,7 +3,7 @@
 Lightweight CI compliance checker for SIMATIC S7-1500 SCL & UDT sources.
 
 Verifies key official Siemens Programming Style Guide V2.1.0 (PLC-*) and
-SIMATIC PLC Clean Code Guidelines V1.0 (CC001-CC029,
+SIMATIC PLC Clean Code Guidelines V1.0 (CC001-CC030,
 https://github.com/LasseHedeby/siemens-simatic-agentic-skills/blob/main/docs/Clean-Code.md) rules:
   - PLC-NF004: LProto_ prefix on all library blocks & UDTs in src/LProto/
   - PLC-PE004: No Variant formal parameters

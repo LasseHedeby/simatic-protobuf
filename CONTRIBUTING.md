@@ -1,6 +1,6 @@
 # Contributing to `simatic-protobuf`
 
-Contributions are welcome! All SCL and UDT files in this repository must follow the official **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and the author's [**SIMATIC PLC Clean Code Guidelines V1.0**](https://github.com/LasseHedeby/siemens-simatic-agentic-skills/blob/main/docs/Clean-Code.md) (`CC001`–`CC029`).
+Contributions are welcome! All SCL and UDT files in this repository must follow the official **Siemens PLC Programming Style Guide V2.1.0** (`81318674`) and the author's [**SIMATIC PLC Clean Code Guidelines V1.0**](https://github.com/LasseHedeby/siemens-simatic-agentic-skills/blob/main/docs/Clean-Code.md) (`CC001`–`CC030`).
 
 ## Mandatory Standards
 
@@ -17,7 +17,8 @@ Contributions are welcome! All SCL and UDT files in this repository must follow 
    - Call all timers and edge detectors (`R_TRIG`/`F_TRIG`) unconditionally every scan.
    - Initialize all `temp*` variables and write each `VAR_OUTPUT` once in `REGION Output mapping`.
    - Guard all dynamic `ARRAY[*]` accesses with `LOWER_BOUND`/`UPPER_BOUND`, bound all `WHILE`/`REPEAT` loops, include `ELSE` in every `CASE`, and avoid exact `Real`/`LReal` equality.
-4. **Formatting & Versioning (`PLC-ES004`, `PLC-NF003`, `PLC-NF014`, `CC021`–`CC022`, `CC028`–`CC029`):**
+   - Use `CASE ... ELSE` strictly for all machine/application sequences; reserve sequential `IF (#statStep = #STEP_*) THEN` (with explicit `#tempIsValidStep` invalid-step guard) solely for self-contained reusable library FBs (`CC030`).
+4. **Formatting & Versioning (`PLC-ES004`, `PLC-NF003`, `PLC-NF014`, `CC021`–`CC022`, `CC028`–`CC030`):**
    - 2-space indentation, `NF003` `REGION Description header`, named `REGION` blocks, zero dead commented-out code.
    - Use standard Semantic Versioning `x.y.z` (e.g., `0.1.0`, never zero-padded `xxx.yyy.zzz`) in block changelog tables, `CHANGELOG.md`, and Git tags.
    - Parenthesize all relational comparisons `(=, <>, <, <=, >, >=)` (`CC028`).

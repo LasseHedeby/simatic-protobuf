@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-28
+
+### Changed
+- Adopted new **CC030** state-machine dispatch rule (alongside updated **CC023** cross-reference):
+  - Refactored reusable library FBs `LProto_EncodeMessage` and `LProto_DecodeMessage` to guarded sequential `IF (#statStep = #STEP_*) THEN` transitions with explicit `#tempIsValidStep` invalid-step catch-all (`#STEP_ERR_GENERIC`), cutting latency for small messages (`fieldCount <= fieldsPerCycle`) from 4–5 scans down to **1 PLC scan** while preserving `fieldsPerCycle` chunking for large messages.
+  - Preserved strict `CASE ... ELSE` state-machine dispatch in the application-level `ExampleTelemetryCodec` sequence FB (`CC030`).
+- Updated all Clean Code standard references across documentation and CI tooling to `CC001`–`CC030`.
+
 ## [0.1.2] - 2026-12-27
 
 ### Changed
