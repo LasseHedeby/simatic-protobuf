@@ -36,3 +36,4 @@
 | Version | Date | Author | Changes |
 | :--- | :--- | :--- | :--- |
 | `0.1.0` | 2026-12-25 | L. Hedeby | Initial PoC release |
+| `0.1.4` | 2026-12-29 | L. Hedeby | Apply CC032 fail-fast early RETURN guards |

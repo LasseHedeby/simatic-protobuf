@@ -13,8 +13,6 @@ VERSION : 0.1
   VAR_TEMP
     tempLower : DInt;
     tempUpper : DInt;
-    tempHasSpace : Bool;
-    tempStatus : Word;
   END_VAR
 
   VAR CONSTANT
@@ -50,33 +48,33 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Boundary validation and encoding
+  REGION Guard clauses
     #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
-    #tempHasSpace := (#writeIndex >= #tempLower)
-      AND (#writeIndex <= (#tempUpper - #FIXED64_BYTE_COUNT + #BOUNDS_OFFSET));
 
-    IF #tempHasSpace THEN
-      // Slice order %B0..%B7 directly emits Protobuf little-endian byte order
-      #buffer[#writeIndex + #BYTE_OFFSET_0] := #rawBits.%B0;
-      #buffer[#writeIndex + #BYTE_OFFSET_1] := #rawBits.%B1;
-      #buffer[#writeIndex + #BYTE_OFFSET_2] := #rawBits.%B2;
-      #buffer[#writeIndex + #BYTE_OFFSET_3] := #rawBits.%B3;
-      #buffer[#writeIndex + #BYTE_OFFSET_4] := #rawBits.%B4;
-      #buffer[#writeIndex + #BYTE_OFFSET_5] := #rawBits.%B5;
-      #buffer[#writeIndex + #BYTE_OFFSET_6] := #rawBits.%B6;
-      #buffer[#writeIndex + #BYTE_OFFSET_7] := #rawBits.%B7;
-      #writeIndex := #writeIndex + #FIXED64_BYTE_COUNT;
-      #tempStatus := #STATUS_OK;
-    ELSE
-      #tempStatus := #ERR_BUFFER_OVERFLOW;
+    IF (#writeIndex < #tempLower)
+      OR (#writeIndex > (#tempUpper - #FIXED64_BYTE_COUNT + #BOUNDS_OFFSET))
+    THEN
+      #LProto_EncodeFixed64 := #ERR_BUFFER_OVERFLOW;
+      RETURN;
     END_IF;
   END_REGION
 
-  REGION Output mapping
-    #LProto_EncodeFixed64 := #tempStatus;
+  REGION Encoding
+    // Slice order %B0..%B7 directly emits Protobuf little-endian byte order
+    #buffer[#writeIndex + #BYTE_OFFSET_0] := #rawBits.%B0;
+    #buffer[#writeIndex + #BYTE_OFFSET_1] := #rawBits.%B1;
+    #buffer[#writeIndex + #BYTE_OFFSET_2] := #rawBits.%B2;
+    #buffer[#writeIndex + #BYTE_OFFSET_3] := #rawBits.%B3;
+    #buffer[#writeIndex + #BYTE_OFFSET_4] := #rawBits.%B4;
+    #buffer[#writeIndex + #BYTE_OFFSET_5] := #rawBits.%B5;
+    #buffer[#writeIndex + #BYTE_OFFSET_6] := #rawBits.%B6;
+    #buffer[#writeIndex + #BYTE_OFFSET_7] := #rawBits.%B7;
+    #writeIndex := #writeIndex + #FIXED64_BYTE_COUNT;
+    #LProto_EncodeFixed64 := #STATUS_OK;
   END_REGION
 END_FUNCTION

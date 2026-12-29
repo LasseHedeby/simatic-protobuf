@@ -18,7 +18,6 @@ VERSION : 0.1
     tempWork : LWord;
     tempByte : Byte;
     tempHasMore : Bool;
-    tempStatus : Word;
   END_VAR
 
   VAR CONSTANT
@@ -50,27 +49,37 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization
+  REGION Guard clauses
     #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
     #tempStartIdx := #writeIndex;
-    #tempIterations := #ZERO_COUNT;
-    #tempWork := #rawBits;
-    #tempHasMore := FALSE;
-    #tempStatus := #STATUS_OK;
+
+    IF (#writeIndex < #tempLower)
+      OR (#writeIndex > #tempUpper)
+    THEN
+      #LProto_EncodeVarint := #ERR_BUFFER_OVERFLOW;
+      RETURN;
+    END_IF;
   END_REGION
 
   REGION Varint encoding
+    #tempIterations := #ZERO_COUNT;
+    #tempWork := #rawBits;
+    #tempHasMore := FALSE;
+
     // Bounded loop prevents watchdog faults; MSB (%X7) marks continuation bytes
     REPEAT
       IF (#writeIndex < #tempLower)
         OR (#writeIndex > #tempUpper)
       THEN
-        #tempStatus := #ERR_BUFFER_OVERFLOW;
-        EXIT;
+        // Roll back write pointer on failure so partial varints are not exposed
+        #writeIndex := #tempStartIdx;
+        #LProto_EncodeVarint := #ERR_BUFFER_OVERFLOW;
+        RETURN;
       END_IF;
 
       #tempByte := #tempWork.%B0;
@@ -85,19 +94,12 @@ BEGIN
       OR (#tempIterations >= #MAX_VARINT_BYTES)
     END_REPEAT;
 
-    IF (#tempStatus = #STATUS_OK)
-      AND #tempHasMore
-    THEN
-      #tempStatus := #ERR_VARINT_LIMIT;
-    END_IF;
-
-    // Roll back write pointer on failure so partial varints are not exposed
-    IF (#tempStatus <> #STATUS_OK) THEN
+    IF #tempHasMore THEN
       #writeIndex := #tempStartIdx;
+      #LProto_EncodeVarint := #ERR_VARINT_LIMIT;
+      RETURN;
     END_IF;
-  END_REGION
 
-  REGION Output mapping
-    #LProto_EncodeVarint := #tempStatus;
+    #LProto_EncodeVarint := #STATUS_OK;
   END_REGION
 END_FUNCTION

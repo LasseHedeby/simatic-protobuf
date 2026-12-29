@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-29
+
+### Changed
+- Adopted **SIMATIC PLC Clean Code Guidelines V1.1** (`CC031`–`CC032`):
+  - Refactored all 13 pure encoder and decoder `FC`s (`LProto_EncodeVarint`, `LProto_EncodeFixed32`, `LProto_EncodeFixed64`, `LProto_EncodeString`, `LProto_EncodeBytes`, `LProto_EncodeField`, `LProto_DecodeVarint`, `LProto_DecodeFixed32`, `LProto_DecodeFixed64`, `LProto_DecodeBytes`, `LProto_DecodeString`, `LProto_FindFieldIndex`, and `LProto_DecodeField`) to use `CC032` fail-fast `REGION Guard clauses` with early `RETURN;`, deterministic output assignment, and atomic `writeIndex`/`readIndex` rollback on every error path while keeping the happy path flat.
+  - Preserved single-exit scan flow (zero early `RETURN;` statements) in stateful FBs (`LProto_EncodeMessage`, `LProto_DecodeMessage`, `ExampleTelemetryCodec`) to guarantee unconditional `R_TRIG` execution (`CC015`) and `REGION Output mapping` (`CC016`).
+- Updated all Clean Code standard references across documentation and CI tooling to **V1.1** (`CC001`–`CC032`).
+
 ## [0.1.3] - 2026-12-28
 
 ### Changed

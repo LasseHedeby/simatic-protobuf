@@ -54,10 +54,11 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization and length prefix
+  REGION Guard clauses
     #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
     #tempStartIdx := #readIndex;
@@ -69,42 +70,49 @@ BEGIN
                                          rawBits => #tempLenBits,
                                          readIndex := #readIndex,
                                          buffer := #buffer);
-  END_REGION
-
-  REGION Slice validation
-    IF (#tempStatus = #STATUS_OK) THEN
-      #tempLenUnsigned := LWORD_TO_ULINT(#tempLenBits);
-      IF (#tempLenUnsigned > #MAX_DINT_ULINT) THEN
-        #tempStatus := #ERR_TRUNCATED_MESSAGE;
-      ELSE
-        #tempByteLen := ULINT_TO_DINT(#tempLenUnsigned);
-        #tempOffset := #readIndex;
-      END_IF;
-    END_IF;
-
-    IF (#tempStatus = #STATUS_OK)
-      AND (#tempByteLen > #ZERO_DINT)
-    THEN
-      #tempHasBytes := (#readIndex >= #tempLower)
-        AND (#endIndex <= #tempUpper)
-        AND (#readIndex <= (#endIndex - #tempByteLen + #BOUNDS_OFFSET));
-      IF #tempHasBytes THEN
-        #readIndex := #readIndex + #tempByteLen;
-      ELSE
-        #tempStatus := #ERR_TRUNCATED_MESSAGE;
-      END_IF;
-    END_IF;
-
     IF (#tempStatus <> #STATUS_OK) THEN
       #readIndex := #tempStartIdx;
-      #tempOffset := #ZERO_DINT;
-      #tempByteLen := #ZERO_DINT;
+      #bytesOffset := #ZERO_DINT;
+      #bytesLength := #ZERO_DINT;
+      #LProto_DecodeBytes := #tempStatus;
+      RETURN;
+    END_IF;
+
+    #tempLenUnsigned := LWORD_TO_ULINT(#tempLenBits);
+    IF (#tempLenUnsigned > #MAX_DINT_ULINT) THEN
+      #readIndex := #tempStartIdx;
+      #bytesOffset := #ZERO_DINT;
+      #bytesLength := #ZERO_DINT;
+      #LProto_DecodeBytes := #ERR_TRUNCATED_MESSAGE;
+      RETURN;
+    END_IF;
+
+    #tempByteLen := ULINT_TO_DINT(#tempLenUnsigned);
+    #tempOffset := #readIndex;
+
+    IF (#tempByteLen = #ZERO_DINT) THEN
+      #bytesOffset := #tempOffset;
+      #bytesLength := #ZERO_DINT;
+      #LProto_DecodeBytes := #STATUS_OK;
+      RETURN;
+    END_IF;
+
+    #tempHasBytes := (#readIndex >= #tempLower)
+      AND (#endIndex <= #tempUpper)
+      AND (#readIndex <= (#endIndex - #tempByteLen + #BOUNDS_OFFSET));
+    IF NOT #tempHasBytes THEN
+      #readIndex := #tempStartIdx;
+      #bytesOffset := #ZERO_DINT;
+      #bytesLength := #ZERO_DINT;
+      #LProto_DecodeBytes := #ERR_TRUNCATED_MESSAGE;
+      RETURN;
     END_IF;
   END_REGION
 
-  REGION Output mapping
+  REGION Slice advancing
+    #readIndex := #readIndex + #tempByteLen;
     #bytesOffset := #tempOffset;
     #bytesLength := #tempByteLen;
-    #LProto_DecodeBytes := #tempStatus;
+    #LProto_DecodeBytes := #STATUS_OK;
   END_REGION
 END_FUNCTION

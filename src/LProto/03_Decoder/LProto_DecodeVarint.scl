@@ -25,7 +25,6 @@ VERSION : 0.1
     tempPart : LWord;
     tempAccum : LWord;
     tempHasMore : Bool;
-    tempStatus : Word;
   END_VAR
 
   VAR CONSTANT
@@ -60,10 +59,11 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization
+  REGION Guard clauses
     #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
     #tempStartIdx := #readIndex;
@@ -71,58 +71,57 @@ BEGIN
     #tempShift := #ZERO_SHIFT;
     #tempAccum := #LWORD_ZERO;
     #tempHasMore := FALSE;
-    #tempStatus := #STATUS_OK;
 
-    IF (#endIndex > #tempUpper) THEN
-      #tempStatus := #ERR_TRUNCATED_MESSAGE;
+    IF (#endIndex > #tempUpper)
+      OR (#readIndex < #tempLower)
+      OR (#readIndex > #endIndex)
+    THEN
+      #rawBits := #LWORD_ZERO;
+      #LProto_DecodeVarint := #ERR_TRUNCATED_MESSAGE;
+      RETURN;
     END_IF;
   END_REGION
 
   REGION Varint decoding
-    IF (#tempStatus = #STATUS_OK) THEN
-      REPEAT
-        IF (#readIndex < #tempLower)
-          OR (#readIndex > #endIndex)
-        THEN
-          #tempStatus := #ERR_TRUNCATED_MESSAGE;
-          EXIT;
-        END_IF;
+    REPEAT
+      IF (#readIndex < #tempLower)
+        OR (#readIndex > #endIndex)
+      THEN
+        #readIndex := #tempStartIdx;
+        #rawBits := #LWORD_ZERO;
+        #LProto_DecodeVarint := #ERR_TRUNCATED_MESSAGE;
+        RETURN;
+      END_IF;
 
-        #tempByte := #buffer[#readIndex];
-        #readIndex := #readIndex + #INDEX_STEP;
-        #tempHasMore := #tempByte.%X7;
-        #tempPayload := #tempByte;
-        #tempPayload.%X7 := FALSE;
+      #tempByte := #buffer[#readIndex];
+      #readIndex := #readIndex + #INDEX_STEP;
+      #tempHasMore := #tempByte.%X7;
+      #tempPayload := #tempByte;
+      #tempPayload.%X7 := FALSE;
 
-        // Reject > 64-bit varints so malformed wire streams cannot wrap silently
-        IF (#tempIterations = #LAST_VARINT_INDEX)
-          AND (
-            #tempHasMore
-            OR (BYTE_TO_USINT(#tempPayload) > #MAX_TENTH_BYTE_VAL)
-          )
-        THEN
-          #tempStatus := #ERR_MALFORMED_VARINT;
-          EXIT;
-        END_IF;
+      // Reject > 64-bit varints so malformed wire streams cannot wrap silently
+      IF (#tempIterations = #LAST_VARINT_INDEX)
+        AND (
+          #tempHasMore
+          OR (BYTE_TO_USINT(#tempPayload) > #MAX_TENTH_BYTE_VAL)
+        )
+      THEN
+        #readIndex := #tempStartIdx;
+        #rawBits := #LWORD_ZERO;
+        #LProto_DecodeVarint := #ERR_MALFORMED_VARINT;
+        RETURN;
+      END_IF;
 
-        #tempPart := #LWORD_ZERO;
-        #tempPart.%B0 := #tempPayload;
-        #tempAccum := #tempAccum OR SHL(IN := #tempPart, N := #tempShift);
-        #tempShift := #tempShift + #VARINT_DATA_BITS;
-        #tempIterations := #tempIterations + #INDEX_STEP;
-      UNTIL NOT #tempHasMore
-        OR (#tempIterations >= #MAX_VARINT_BYTES)
-      END_REPEAT;
-    END_IF;
+      #tempPart := #LWORD_ZERO;
+      #tempPart.%B0 := #tempPayload;
+      #tempAccum := #tempAccum OR SHL(IN := #tempPart, N := #tempShift);
+      #tempShift := #tempShift + #VARINT_DATA_BITS;
+      #tempIterations := #tempIterations + #INDEX_STEP;
+    UNTIL NOT #tempHasMore
+      OR (#tempIterations >= #MAX_VARINT_BYTES)
+    END_REPEAT;
 
-    IF (#tempStatus <> #STATUS_OK) THEN
-      #readIndex := #tempStartIdx;
-      #tempAccum := #LWORD_ZERO;
-    END_IF;
-  END_REGION
-
-  REGION Output mapping
     #rawBits := #tempAccum;
-    #LProto_DecodeVarint := #tempStatus;
+    #LProto_DecodeVarint := #STATUS_OK;
   END_REGION
 END_FUNCTION

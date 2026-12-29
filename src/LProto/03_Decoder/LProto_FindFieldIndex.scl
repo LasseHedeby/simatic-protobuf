@@ -19,8 +19,6 @@ VERSION : 0.1
     tempUpper : DInt;
     tempLastIdx : DInt;
     tempIdx : DInt;
-    tempMatchedIdx : DInt;
-    tempIsFound : Bool;
   END_VAR
 
   VAR CONSTANT
@@ -46,33 +44,36 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization and linear search
+  REGION Guard clauses
     #tempLower := LOWER_BOUND(ARR := #fields, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #fields, DIM := 1);
-    #tempMatchedIdx := #tempLower;
-    #tempIsFound := FALSE;
 
-    IF (#fieldCount > #ZERO_COUNT) THEN
-      #tempLastIdx := #tempLower + #fieldCount - #BOUNDS_OFFSET;
-      IF (#tempLastIdx > #tempUpper) THEN
-        #tempLastIdx := #tempUpper;
-      END_IF;
-
-      FOR #tempIdx := #tempLower TO #tempLastIdx DO
-        IF (#fields[#tempIdx].fieldNumber = #fieldNumber) THEN
-          #tempMatchedIdx := #tempIdx;
-          #tempIsFound := TRUE;
-          EXIT;
-        END_IF;
-      END_FOR;
+    IF (#fieldCount <= #ZERO_COUNT) THEN
+      #isFound := FALSE;
+      #LProto_FindFieldIndex := #tempLower;
+      RETURN;
     END_IF;
   END_REGION
 
-  REGION Output mapping
-    #isFound := #tempIsFound;
-    #LProto_FindFieldIndex := #tempMatchedIdx;
+  REGION Linear search
+    #tempLastIdx := #tempLower + #fieldCount - #BOUNDS_OFFSET;
+    IF (#tempLastIdx > #tempUpper) THEN
+      #tempLastIdx := #tempUpper;
+    END_IF;
+
+    FOR #tempIdx := #tempLower TO #tempLastIdx DO
+      IF (#fields[#tempIdx].fieldNumber = #fieldNumber) THEN
+        #isFound := TRUE;
+        #LProto_FindFieldIndex := #tempIdx;
+        RETURN;
+      END_IF;
+    END_FOR;
+
+    #isFound := FALSE;
+    #LProto_FindFieldIndex := #tempLower;
   END_REGION
 END_FUNCTION

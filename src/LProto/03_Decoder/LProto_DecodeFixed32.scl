@@ -19,7 +19,6 @@ VERSION : 0.1
     tempUpper : DInt;
     tempHasBytes : Bool;
     tempBits : DWord;
-    tempStatus : Word;
   END_VAR
 
   VAR CONSTANT
@@ -52,10 +51,11 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Boundary validation and decoding
+  REGION Guard clauses
     #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
     #tempBits := #DWORD_ZERO;
@@ -63,21 +63,22 @@ BEGIN
       AND (#endIndex <= #tempUpper)
       AND (#readIndex <= (#endIndex - #FIXED32_BYTE_COUNT + #BOUNDS_OFFSET));
 
-    IF #tempHasBytes THEN
-      // Slice order %B0..%B3 reconstructs little-endian IEEE 754 / fixed32
-      #tempBits.%B0 := #buffer[#readIndex + #BYTE_OFFSET_0];
-      #tempBits.%B1 := #buffer[#readIndex + #BYTE_OFFSET_1];
-      #tempBits.%B2 := #buffer[#readIndex + #BYTE_OFFSET_2];
-      #tempBits.%B3 := #buffer[#readIndex + #BYTE_OFFSET_3];
-      #readIndex := #readIndex + #FIXED32_BYTE_COUNT;
-      #tempStatus := #STATUS_OK;
-    ELSE
-      #tempStatus := #ERR_TRUNCATED_MESSAGE;
+    IF NOT #tempHasBytes THEN
+      #rawBits := #DWORD_ZERO;
+      #LProto_DecodeFixed32 := #ERR_TRUNCATED_MESSAGE;
+      RETURN;
     END_IF;
   END_REGION
 
-  REGION Output mapping
+  REGION Fixed32 decoding
+    // Slice order %B0..%B3 reconstructs little-endian IEEE 754 / fixed32
+    #tempBits.%B0 := #buffer[#readIndex + #BYTE_OFFSET_0];
+    #tempBits.%B1 := #buffer[#readIndex + #BYTE_OFFSET_1];
+    #tempBits.%B2 := #buffer[#readIndex + #BYTE_OFFSET_2];
+    #tempBits.%B3 := #buffer[#readIndex + #BYTE_OFFSET_3];
+    #readIndex := #readIndex + #FIXED32_BYTE_COUNT;
+
     #rawBits := #tempBits;
-    #LProto_DecodeFixed32 := #tempStatus;
+    #LProto_DecodeFixed32 := #STATUS_OK;
   END_REGION
 END_FUNCTION

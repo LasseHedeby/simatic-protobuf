@@ -50,10 +50,11 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization and slice decoding
+  REGION Guard clauses
     #tempStartIdx := #readIndex;
     #tempSliceOffset := #ZERO_DINT;
     #tempSliceLen := #ZERO_DINT;
@@ -64,37 +65,39 @@ BEGIN
                                         bytesLength => #tempSliceLen,
                                         readIndex := #readIndex,
                                         buffer := #buffer);
-  END_REGION
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #readIndex := #tempStartIdx;
+      #text := '';
+      #LProto_DecodeString := #tempStatus;
+      RETURN;
+    END_IF;
 
-  REGION String materialization
-    IF (#tempStatus = #STATUS_OK)
-      AND (#tempSliceLen > #MAX_STRING_LENGTH)
-    THEN
-      #tempStatus := #ERR_STRING_TOO_LONG;
+    IF (#tempSliceLen > #MAX_STRING_LENGTH) THEN
+      #readIndex := #tempStartIdx;
+      #text := '';
+      #LProto_DecodeString := #ERR_STRING_TOO_LONG;
+      RETURN;
     END_IF;
 
     // Skip Chars_TO_Strg when length = 0 because Cnt := 0 copies until null/max
-    IF (#tempStatus = #STATUS_OK)
-      AND (#tempSliceLen > #ZERO_DINT)
-    THEN
-      FOR #tempCopyIdx := #ZERO_DINT TO (#tempSliceLen - #BOUNDS_OFFSET) DO
-        #tempChars[#tempCopyIdx] := BYTE_TO_CHAR(#buffer[#tempSliceOffset + #tempCopyIdx]);
-      END_FOR;
-
-      Chars_TO_Strg(Chars := #tempChars,
-                    pChars := #ZERO_DINT,
-                    Cnt := DINT_TO_UINT(#tempSliceLen),
-                    Strg => #tempText);
-    END_IF;
-
-    IF (#tempStatus <> #STATUS_OK) THEN
-      #readIndex := #tempStartIdx;
-      #tempText := '';
+    IF (#tempSliceLen = #ZERO_DINT) THEN
+      #text := '';
+      #LProto_DecodeString := #STATUS_OK;
+      RETURN;
     END_IF;
   END_REGION
 
-  REGION Output mapping
+  REGION String materialization
+    FOR #tempCopyIdx := #ZERO_DINT TO (#tempSliceLen - #BOUNDS_OFFSET) DO
+      #tempChars[#tempCopyIdx] := BYTE_TO_CHAR(#buffer[#tempSliceOffset + #tempCopyIdx]);
+    END_FOR;
+
+    Chars_TO_Strg(Chars := #tempChars,
+                  pChars := #ZERO_DINT,
+                  Cnt := DINT_TO_UINT(#tempSliceLen),
+                  Strg => #tempText);
+
     #text := #tempText;
-    #LProto_DecodeString := #tempStatus;
+    #LProto_DecodeString := #STATUS_OK;
   END_REGION
 END_FUNCTION

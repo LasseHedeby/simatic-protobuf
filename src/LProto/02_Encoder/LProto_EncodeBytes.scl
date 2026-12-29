@@ -19,8 +19,6 @@ VERSION : 0.1
     tempDstUpper : DInt;
     tempStartIdx : DInt;
     tempCopyIdx : DInt;
-    tempSrcValid : Bool;
-    tempDstValid : Bool;
     tempStatus : Word;
   END_VAR
 
@@ -52,56 +50,61 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization and boundary validation
+  REGION Guard clauses
     #tempSrcLower := LOWER_BOUND(ARR := #sourceBuffer, DIM := 1);
     #tempSrcUpper := UPPER_BOUND(ARR := #sourceBuffer, DIM := 1);
     #tempDstLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
     #tempDstUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
     #tempStartIdx := #writeIndex;
-    #tempStatus := #STATUS_OK;
 
     IF (#byteLength < #ZERO_LENGTH) THEN
-      #tempStatus := #ERR_INVALID_BYTES_LEN;
-    ELSIF (#byteLength > #ZERO_LENGTH) THEN
-      #tempSrcValid := (#sourceOffset >= #tempSrcLower)
-        AND (#sourceOffset <= (#tempSrcUpper - #byteLength + #BOUNDS_OFFSET));
-      IF NOT #tempSrcValid THEN
-        #tempStatus := #ERR_SOURCE_BOUNDS;
-      END_IF;
+      #LProto_EncodeBytes := #ERR_INVALID_BYTES_LEN;
+      RETURN;
+    END_IF;
+
+    IF (#byteLength > #ZERO_LENGTH)
+      AND (
+        (#sourceOffset < #tempSrcLower)
+        OR (#sourceOffset > (#tempSrcUpper - #byteLength + #BOUNDS_OFFSET))
+      )
+    THEN
+      #LProto_EncodeBytes := #ERR_SOURCE_BOUNDS;
+      RETURN;
     END_IF;
   END_REGION
 
   REGION Length prefix and payload copy
-    IF (#tempStatus = #STATUS_OK) THEN
-      #tempStatus := "LProto_EncodeVarint"(rawBits := ULINT_TO_LWORD(DINT_TO_ULINT(#byteLength)),
-                                           writeIndex := #writeIndex,
-                                           buffer := #buffer);
-    END_IF;
-
-    IF (#tempStatus = #STATUS_OK)
-      AND (#byteLength > #ZERO_LENGTH)
-    THEN
-      #tempDstValid := (#writeIndex >= #tempDstLower)
-        AND (#writeIndex <= (#tempDstUpper - #byteLength + #BOUNDS_OFFSET));
-      IF #tempDstValid THEN
-        FOR #tempCopyIdx := #ZERO_LENGTH TO (#byteLength - #BOUNDS_OFFSET) DO
-          #buffer[#writeIndex] := #sourceBuffer[#sourceOffset + #tempCopyIdx];
-          #writeIndex := #writeIndex + #INDEX_STEP;
-        END_FOR;
-      ELSE
-        #tempStatus := #ERR_BUFFER_OVERFLOW;
-      END_IF;
-    END_IF;
-
+    #tempStatus := "LProto_EncodeVarint"(rawBits := ULINT_TO_LWORD(DINT_TO_ULINT(#byteLength)),
+                                         writeIndex := #writeIndex,
+                                         buffer := #buffer);
     IF (#tempStatus <> #STATUS_OK) THEN
       #writeIndex := #tempStartIdx;
+      #LProto_EncodeBytes := #tempStatus;
+      RETURN;
     END_IF;
-  END_REGION
 
-  REGION Output mapping
-    #LProto_EncodeBytes := #tempStatus;
+    IF (#byteLength = #ZERO_LENGTH) THEN
+      #LProto_EncodeBytes := #STATUS_OK;
+      RETURN;
+    END_IF;
+
+    IF (#writeIndex < #tempDstLower)
+      OR (#writeIndex > (#tempDstUpper - #byteLength + #BOUNDS_OFFSET))
+    THEN
+      #writeIndex := #tempStartIdx;
+      #LProto_EncodeBytes := #ERR_BUFFER_OVERFLOW;
+      RETURN;
+    END_IF;
+
+    FOR #tempCopyIdx := #ZERO_LENGTH TO (#byteLength - #BOUNDS_OFFSET) DO
+      #buffer[#writeIndex] := #sourceBuffer[#sourceOffset + #tempCopyIdx];
+      #writeIndex := #writeIndex + #INDEX_STEP;
+    END_FOR;
+
+    #LProto_EncodeBytes := #STATUS_OK;
   END_REGION
 END_FUNCTION

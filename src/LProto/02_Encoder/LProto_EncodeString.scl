@@ -16,7 +16,6 @@ VERSION : 0.1
     tempStartIdx : DInt;
     tempTextLen : DInt;
     tempCharIdx : DInt;
-    tempHasSpace : Bool;
     tempStatus : Word;
   END_VAR
 
@@ -47,10 +46,11 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization and length prefix
+  REGION Guard clauses and length prefix
     #tempLower := LOWER_BOUND(ARR := #buffer, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
     #tempStartIdx := #writeIndex;
@@ -59,30 +59,32 @@ BEGIN
     #tempStatus := "LProto_EncodeVarint"(rawBits := ULINT_TO_LWORD(DINT_TO_ULINT(#tempTextLen)),
                                          writeIndex := #writeIndex,
                                          buffer := #buffer);
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #writeIndex := #tempStartIdx;
+      #LProto_EncodeString := #tempStatus;
+      RETURN;
+    END_IF;
+
+    IF (#tempTextLen <= #ZERO_LENGTH) THEN
+      #LProto_EncodeString := #STATUS_OK;
+      RETURN;
+    END_IF;
+
+    IF (#writeIndex < #tempLower)
+      OR (#writeIndex > (#tempUpper - #tempTextLen + #BOUNDS_OFFSET))
+    THEN
+      #writeIndex := #tempStartIdx;
+      #LProto_EncodeString := #ERR_BUFFER_OVERFLOW;
+      RETURN;
+    END_IF;
   END_REGION
 
   REGION Payload copy
-    IF (#tempStatus = #STATUS_OK)
-      AND (#tempTextLen > #ZERO_LENGTH)
-    THEN
-      #tempHasSpace := (#writeIndex >= #tempLower)
-        AND (#writeIndex <= (#tempUpper - #tempTextLen + #BOUNDS_OFFSET));
-      IF #tempHasSpace THEN
-        FOR #tempCharIdx := #STRING_FIRST_INDEX TO #tempTextLen DO
-          #buffer[#writeIndex] := CHAR_TO_BYTE(#text[#tempCharIdx]);
-          #writeIndex := #writeIndex + #INDEX_STEP;
-        END_FOR;
-      ELSE
-        #tempStatus := #ERR_BUFFER_OVERFLOW;
-      END_IF;
-    END_IF;
+    FOR #tempCharIdx := #STRING_FIRST_INDEX TO #tempTextLen DO
+      #buffer[#writeIndex] := CHAR_TO_BYTE(#text[#tempCharIdx]);
+      #writeIndex := #writeIndex + #INDEX_STEP;
+    END_FOR;
 
-    IF (#tempStatus <> #STATUS_OK) THEN
-      #writeIndex := #tempStartIdx;
-    END_IF;
-  END_REGION
-
-  REGION Output mapping
-    #LProto_EncodeString := #tempStatus;
+    #LProto_EncodeString := #STATUS_OK;
   END_REGION
 END_FUNCTION

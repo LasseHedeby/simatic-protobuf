@@ -17,7 +17,6 @@ VERSION : 0.1
     tempWireType : USInt;
     tempIsValidNum : Bool;
     tempIsDefault : Bool;
-    tempShouldEncode : Bool;
     tempTagBits : LWord;
     tempBoolBits : LWord;
     tempStatus : Word;
@@ -74,14 +73,14 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release (scalars, bytes, sub-messages)
+    // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization and field validation
+  REGION Guard clauses
     #tempStartIdx := #writeIndex;
     #tempWireType := #WIRE_TYPE_VARINT;
     #tempIsDefault := FALSE;
-    #tempStatus := #STATUS_OK;
 
     #tempIsValidNum := (#field.fieldNumber >= #MIN_FIELD_NUMBER)
       AND (#field.fieldNumber <= #MAX_FIELD_NUMBER)
@@ -90,7 +89,8 @@ BEGIN
         AND (#field.fieldNumber <= #RESERVED_FIELD_MAX)
       );
     IF NOT #tempIsValidNum THEN
-      #tempStatus := #ERR_INVALID_FIELD_NUM;
+      #LProto_EncodeField := #ERR_INVALID_FIELD_NUM;
+      RETURN;
     END_IF;
 
     IF #field.boolValue THEN
@@ -101,115 +101,119 @@ BEGIN
   END_REGION
 
   REGION Wire type and proto3 default check
-    IF (#tempStatus = #STATUS_OK) THEN
-      CASE #field.fieldType OF
-        #FIELD_INT64,
-        #FIELD_SINT64:
-          #tempWireType := #WIRE_TYPE_VARINT;
-          #tempIsDefault := (#field.int64Value = #ZERO_LINT);
-        #FIELD_UINT64:
-          #tempWireType := #WIRE_TYPE_VARINT;
-          #tempIsDefault := (#field.uint64Value = #ZERO_ULINT);
-        #FIELD_BOOL:
-          #tempWireType := #WIRE_TYPE_VARINT;
-          #tempIsDefault := NOT #field.boolValue;
-        #FIELD_FLOAT:
-          // Compare IEEE 754 bit pattern to avoid exact Real equality (CC018)
-          #tempWireType := #WIRE_TYPE_I32;
-          #tempIsDefault := (REAL_TO_DWORD(#field.realValue) = #IEEE754_ZERO_DWORD);
-        #FIELD_DOUBLE:
-          #tempWireType := #WIRE_TYPE_I64;
-          #tempIsDefault := (LREAL_TO_LWORD(#field.lrealValue) = #IEEE754_ZERO_LWORD);
-        #FIELD_STRING:
-          #tempWireType := #WIRE_TYPE_LEN;
-          #tempIsDefault := (LEN(#field.stringValue) = #ZERO_INT);
-        #FIELD_BYTES:
-          #tempWireType := #WIRE_TYPE_LEN;
-          #tempIsDefault := (#field.bytesLength = #ZERO_DINT);
-          IF (#field.bytesLength < #ZERO_DINT) THEN
-            #tempStatus := #ERR_INVALID_BYTES_LEN;
-          END_IF;
-        #FIELD_MESSAGE:
-          // In proto3, an explicitly present empty embedded message emits [tag][0x00]
-          #tempWireType := #WIRE_TYPE_LEN;
-          #tempIsDefault := (#field.bytesLength = #ZERO_DINT)
-            AND NOT #field.isPresent;
-          IF (#field.bytesLength < #ZERO_DINT) THEN
-            #tempStatus := #ERR_INVALID_BYTES_LEN;
-          END_IF;
-        ELSE
-          #tempStatus := #ERR_INVALID_FIELD_TYPE;
-      END_CASE;
+    CASE #field.fieldType OF
+      #FIELD_INT64,
+      #FIELD_SINT64:
+        #tempWireType := #WIRE_TYPE_VARINT;
+        #tempIsDefault := (#field.int64Value = #ZERO_LINT);
+      #FIELD_UINT64:
+        #tempWireType := #WIRE_TYPE_VARINT;
+        #tempIsDefault := (#field.uint64Value = #ZERO_ULINT);
+      #FIELD_BOOL:
+        #tempWireType := #WIRE_TYPE_VARINT;
+        #tempIsDefault := NOT #field.boolValue;
+      #FIELD_FLOAT:
+        // Compare IEEE 754 bit pattern to avoid exact Real equality (CC018)
+        #tempWireType := #WIRE_TYPE_I32;
+        #tempIsDefault := (REAL_TO_DWORD(#field.realValue) = #IEEE754_ZERO_DWORD);
+      #FIELD_DOUBLE:
+        #tempWireType := #WIRE_TYPE_I64;
+        #tempIsDefault := (LREAL_TO_LWORD(#field.lrealValue) = #IEEE754_ZERO_LWORD);
+      #FIELD_STRING:
+        #tempWireType := #WIRE_TYPE_LEN;
+        #tempIsDefault := (LEN(#field.stringValue) = #ZERO_INT);
+      #FIELD_BYTES:
+        IF (#field.bytesLength < #ZERO_DINT) THEN
+          #LProto_EncodeField := #ERR_INVALID_BYTES_LEN;
+          RETURN;
+        END_IF;
+        #tempWireType := #WIRE_TYPE_LEN;
+        #tempIsDefault := (#field.bytesLength = #ZERO_DINT);
+      #FIELD_MESSAGE:
+        IF (#field.bytesLength < #ZERO_DINT) THEN
+          #LProto_EncodeField := #ERR_INVALID_BYTES_LEN;
+          RETURN;
+        END_IF;
+        // In proto3, an explicitly present empty embedded message emits [tag][0x00]
+        #tempWireType := #WIRE_TYPE_LEN;
+        #tempIsDefault := (#field.bytesLength = #ZERO_DINT)
+          AND NOT #field.isPresent;
+      ELSE
+        #LProto_EncodeField := #ERR_INVALID_FIELD_TYPE;
+        RETURN;
+    END_CASE;
+
+    // Omit proto3 default values unless explicit emission is requested
+    IF NOT #includeDefaults
+      AND #tempIsDefault
+    THEN
+      #LProto_EncodeField := #STATUS_OK;
+      RETURN;
     END_IF;
   END_REGION
 
   REGION Tag and payload encoding
-    #tempShouldEncode := (#tempStatus = #STATUS_OK)
-      AND (
-        #includeDefaults
-        OR NOT #tempIsDefault
-      );
-
-    IF #tempShouldEncode THEN
-      #tempTagBits := ULINT_TO_LWORD(
-                        (DINT_TO_ULINT(#field.fieldNumber) * #TAG_MULTIPLIER) +
-                        USINT_TO_ULINT(#tempWireType)
-                      );
-      #tempStatus := "LProto_EncodeVarint"(rawBits := #tempTagBits,
-                                           writeIndex := #writeIndex,
-                                           buffer := #buffer);
-
-      IF (#tempStatus = #STATUS_OK) THEN
-        CASE #field.fieldType OF
-          #FIELD_INT64:
-            #tempStatus := "LProto_EncodeVarint"(rawBits := LINT_TO_LWORD(#field.int64Value),
-                                                 writeIndex := #writeIndex,
-                                                 buffer := #buffer);
-          #FIELD_UINT64:
-            #tempStatus := "LProto_EncodeVarint"(rawBits := ULINT_TO_LWORD(#field.uint64Value),
-                                                 writeIndex := #writeIndex,
-                                                 buffer := #buffer);
-          #FIELD_SINT64:
-            #tempStatus := "LProto_EncodeVarint"(
-                             rawBits := "LProto_ConvertZigZag"(value := #field.int64Value),
-                             writeIndex := #writeIndex,
-                             buffer := #buffer
-                           );
-          #FIELD_BOOL:
-            #tempStatus := "LProto_EncodeVarint"(rawBits := #tempBoolBits,
-                                                 writeIndex := #writeIndex,
-                                                 buffer := #buffer);
-          #FIELD_FLOAT:
-            #tempStatus := "LProto_EncodeFixed32"(rawBits := REAL_TO_DWORD(#field.realValue),
-                                                  writeIndex := #writeIndex,
-                                                  buffer := #buffer);
-          #FIELD_DOUBLE:
-            #tempStatus := "LProto_EncodeFixed64"(rawBits := LREAL_TO_LWORD(#field.lrealValue),
-                                                  writeIndex := #writeIndex,
-                                                  buffer := #buffer);
-          #FIELD_STRING:
-            #tempStatus := "LProto_EncodeString"(text := #field.stringValue,
-                                                 writeIndex := #writeIndex,
-                                                 buffer := #buffer);
-          #FIELD_BYTES,
-          #FIELD_MESSAGE:
-            #tempStatus := "LProto_EncodeBytes"(sourceOffset := #field.bytesOffset,
-                                                byteLength := #field.bytesLength,
-                                                sourceBuffer := #payloadBuffer,
-                                                writeIndex := #writeIndex,
-                                                buffer := #buffer);
-          ELSE
-            #tempStatus := #ERR_INVALID_FIELD_TYPE;
-        END_CASE;
-      END_IF;
+    #tempTagBits := ULINT_TO_LWORD(
+                      (DINT_TO_ULINT(#field.fieldNumber) * #TAG_MULTIPLIER) +
+                      USINT_TO_ULINT(#tempWireType)
+                    );
+    #tempStatus := "LProto_EncodeVarint"(rawBits := #tempTagBits,
+                                         writeIndex := #writeIndex,
+                                         buffer := #buffer);
+    IF (#tempStatus <> #STATUS_OK) THEN
+      #writeIndex := #tempStartIdx;
+      #LProto_EncodeField := #tempStatus;
+      RETURN;
     END_IF;
+
+    CASE #field.fieldType OF
+      #FIELD_INT64:
+        #tempStatus := "LProto_EncodeVarint"(rawBits := LINT_TO_LWORD(#field.int64Value),
+                                             writeIndex := #writeIndex,
+                                             buffer := #buffer);
+      #FIELD_UINT64:
+        #tempStatus := "LProto_EncodeVarint"(rawBits := ULINT_TO_LWORD(#field.uint64Value),
+                                             writeIndex := #writeIndex,
+                                             buffer := #buffer);
+      #FIELD_SINT64:
+        #tempStatus := "LProto_EncodeVarint"(
+                         rawBits := "LProto_ConvertZigZag"(value := #field.int64Value),
+                         writeIndex := #writeIndex,
+                         buffer := #buffer
+                       );
+      #FIELD_BOOL:
+        #tempStatus := "LProto_EncodeVarint"(rawBits := #tempBoolBits,
+                                             writeIndex := #writeIndex,
+                                             buffer := #buffer);
+      #FIELD_FLOAT:
+        #tempStatus := "LProto_EncodeFixed32"(rawBits := REAL_TO_DWORD(#field.realValue),
+                                              writeIndex := #writeIndex,
+                                              buffer := #buffer);
+      #FIELD_DOUBLE:
+        #tempStatus := "LProto_EncodeFixed64"(rawBits := LREAL_TO_LWORD(#field.lrealValue),
+                                              writeIndex := #writeIndex,
+                                              buffer := #buffer);
+      #FIELD_STRING:
+        #tempStatus := "LProto_EncodeString"(text := #field.stringValue,
+                                             writeIndex := #writeIndex,
+                                             buffer := #buffer);
+      #FIELD_BYTES,
+      #FIELD_MESSAGE:
+        #tempStatus := "LProto_EncodeBytes"(sourceOffset := #field.bytesOffset,
+                                            byteLength := #field.bytesLength,
+                                            sourceBuffer := #payloadBuffer,
+                                            writeIndex := #writeIndex,
+                                            buffer := #buffer);
+      ELSE
+        #tempStatus := #ERR_INVALID_FIELD_TYPE;
+    END_CASE;
 
     IF (#tempStatus <> #STATUS_OK) THEN
       #writeIndex := #tempStartIdx;
+      #LProto_EncodeField := #tempStatus;
+      RETURN;
     END_IF;
-  END_REGION
 
-  REGION Output mapping
-    #LProto_EncodeField := #tempStatus;
+    #LProto_EncodeField := #STATUS_OK;
   END_REGION
 END_FUNCTION
