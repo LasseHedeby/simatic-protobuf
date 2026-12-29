@@ -18,7 +18,7 @@
 | **TIA Version Tag** | `0.1` |
 | **Library/Family** | LProto |
 | **Tested on System** | SIMATIC S7-1500 |
-| **Restrictions** | Pure FC — zero global DB or I/O side effects |
+| **Restrictions** | Pure FC - zero global DB or I/O side effects |
 | **Requirements** | LProto_typeField |
 
 ## Interface Parameters

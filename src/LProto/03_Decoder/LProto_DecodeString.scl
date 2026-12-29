@@ -6,7 +6,7 @@ VERSION : 0.1
   END_VAR
 
   VAR_OUTPUT
-    text : String[64];
+    text : String; // Unsized FC parameter required by TIA Portal (bounded internally to 64 bytes)
   END_VAR
 
   VAR_IN_OUT
@@ -51,6 +51,7 @@ BEGIN
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
     // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
+    // 0.1.5       | 2026-12-29 | L. Hedeby        | Use unsized String on FC VAR_OUTPUT for TIA Portal compiler
     //=======================================================================
   END_REGION Description header
 

@@ -2,7 +2,7 @@ FUNCTION "LProto_EncodeString" : Word
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
   VAR_INPUT
-    text : String[64];
+    text : String; // Unsized FC parameter required by TIA Portal (accepts any String[n])
   END_VAR
 
   VAR_IN_OUT
@@ -47,6 +47,7 @@ BEGIN
     //-------------|------------|------------------|-------------------------
     // 0.1.0       | 2026-12-25 | L. Hedeby        | Initial PoC release
     // 0.1.4       | 2026-12-29 | L. Hedeby        | Apply CC032 fail-fast early RETURN guards
+    // 0.1.5       | 2026-12-29 | L. Hedeby        | Use unsized String on FC VAR_INPUT for TIA Portal compiler
     //=======================================================================
   END_REGION Description header
 

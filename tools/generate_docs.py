@@ -46,7 +46,7 @@ PARAM_DESCRIPTIONS: dict[str, str] = {
     "writeIndex": "Current byte cursor inside `buffer`; advanced by bytes written or rolled back on error.",
     "readIndex": "Current byte cursor inside `buffer`; advanced by bytes consumed or rolled back on error.",
     "endIndex": "Inclusive last valid byte index of the current message slice inside `buffer`.",
-    "text": "Bounded 7-bit ASCII/UTF-8 string (`String[64]`) per `PLC-AL004`.",
+    "text": "7-bit ASCII/UTF-8 string (unsized `String` on `FC` interface as required by TIA Portal; bounded to 64 bytes internally and in `LProto_typeField.stringValue : String[64]` per `PLC-AL004`).",
     "sourceOffset": "Start index inside `sourceBuffer` for the `bytes` or embedded message payload.",
     "byteLength": "Number of raw payload bytes to copy from `sourceBuffer`.",
     "sourceBuffer": "Source byte array containing the `bytes` or pre-encoded sub-message payload.",

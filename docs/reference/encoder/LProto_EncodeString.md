@@ -25,7 +25,7 @@
 
 | Parameter | Direction | Data Type | Default | Description |
 | :--- | :---: | :--- | :--- | :--- |
-| `text` | **Input** | `String[64]` | — | Bounded 7-bit ASCII/UTF-8 string (`String[64]`) per `PLC-AL004`. |
+| `text` | **Input** | `String` | — | Unsized FC parameter required by TIA Portal (accepts any String[n]) |
 | `writeIndex` | **InOut** | `DInt` | — | Current byte cursor inside `buffer`; advanced by bytes written or rolled back on error. |
 | `buffer` | **InOut** | `Array[*] OF Byte` | — | Destination TX wire buffer (encoder) or source RX wire buffer (decoder), passed via `InOut`. |
 | `Return` | **Return** | `Word` | — | Standardized `PLC-DA014` status/error code (`16#0000` on success). |
@@ -43,3 +43,4 @@
 | :--- | :--- | :--- | :--- |
 | `0.1.0` | 2026-12-25 | L. Hedeby | Initial PoC release |
 | `0.1.4` | 2026-12-29 | L. Hedeby | Apply CC032 fail-fast early RETURN guards |
+| `0.1.5` | 2026-12-29 | L. Hedeby | Use unsized String on FC VAR_INPUT for TIA Portal compiler |

@@ -83,6 +83,8 @@ def check_file(path: pathlib.Path) -> list[str]:
     loop_buf: list[str] = []
 
     for lineno, raw in enumerate(lines, start=1):
+        if any(ord(ch) > 127 for ch in raw):
+            errors.append(f"{path}:{lineno}: [TIA-ASCII] Non-ASCII character detected (breaks TIA Portal Courier New/source import)")
         code, comment = strip_comment(raw)
         s = code.strip()
         u = s.upper()
@@ -148,6 +150,14 @@ def check_file(path: pathlib.Path) -> list[str]:
                         errors.append(f"{path}:{lineno}: [CC004] Negative Boolean '{vname}'")
                 if in_var in {"VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT"} and re.match(r"^Variant\b", vtype, re.I):
                     errors.append(f"{path}:{lineno}: [PLC-PE004] Variant formal parameter '{vname}'")
+                if (
+                    block_type == "FUNCTION"
+                    and in_var in {"VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT"}
+                    and re.match(r"^W?String\s*\[", vtype, re.I)
+                ):
+                    errors.append(
+                        f"{path}:{lineno}: [TIA-FC-STR] FC formal parameter '{vname}' must use unsized String (TIA Portal rejects String[n] on FC interfaces)"
+                    )
                 if in_var == "VAR" and TIMER_RE.search(vtype):
                     timers.add(vname)
             continue

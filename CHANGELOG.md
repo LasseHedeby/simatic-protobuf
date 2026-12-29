@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.5] - 2026-12-29
+
+### Fixed
+- **TIA Portal V21 compiler compatibility:** Changed `text` formal parameters on `LProto_EncodeString` (`VAR_INPUT`) and `LProto_DecodeString` (`VAR_OUTPUT`) from `String[64]` to unsized `String` as required by TIA Portal for `FUNCTION` (`FC`) interfaces (while keeping `String[64]` on `LProto_typeField.stringValue`, `VAR_TEMP`, and `FB` interfaces per `PLC-AL004`). Verified full library compilation in TIA Portal V21 with 0 errors.
+- **TIA Portal Courier New / external-source ASCII compatibility:** Replaced UTF-8 em-dashes (`—`, `U+2014`) with plain ASCII hyphens (`-`) across all 14 pure `FC` description headers.
+
+### Added
+- Permanent CI linter guards in `tools/check_scl_style.py` for `[TIA-ASCII]` (pure 7-bit ASCII in `.scl`/`.udt` files) and `[TIA-FC-STR]` (rejecting `String[n]`/`WString[n]` on `FC` formal parameters).
+
 ## [0.1.4] - 2026-12-29
 
 ### Changed
