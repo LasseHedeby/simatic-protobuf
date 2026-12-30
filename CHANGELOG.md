@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2026-12-30
+
+### Added
+- **Automated `TiaUnitTest` (`tiaut`) Unit & Integration Test Suite (`tests/`):**
+  - Disposable, isolated TIA Portal SCL/DB test harness (`tests/harness/LProtoTestControl.db`, `LProtoTestHarness.scl`, `InstLProtoTestHarness.db`, `LProtoTestMain.scl`) covering all 16 pure `FC`s, `LProto_EncodeMessage`, `LProto_DecodeMessage`, and `ExampleTelemetryCodec` without touching production library blocks (`PLC-RU003`, `CC026`).
+  - Topological TIA Portal V20/V21 Openness VSMC build script (`tests/build_vsmc.py`) for S7-PLCSIM Advanced V8.0+.
+  - Declarative YAML smoke suite (`tests/test_lproto_smoke.tiaut.yaml`) and 46-case `pytest-tiaut` unit & integration suite (`tests/test_lproto_unit.py`, `tests/conftest.py`) verified against pure-Python proto3 golden wire vectors.
+- **Unit Testing Documentation:** Added `docs/guides/unit-testing.md` (included in both the Docusaurus site and the offline PDF manual) and `tests/README.md`.
+- **Workspace Maintenance Customizations:** Added `AGENTS.md` and `.agents/skills/lproto-maintainer/SKILL.md`.
+
+### Changed
+- Extended `tools/check_scl_style.py` and `.github/workflows/lint.yml` to validate `.db` files and `tests/harness/` alongside `src/` and `examples/`.
+
 ## [0.1.5] - 2026-12-29
 
 ### Fixed

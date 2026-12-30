@@ -48,7 +48,7 @@ Expected: `0` style violations, `PASS` (`0` findings) on `SAT` audit, and all ge
    - Modified `.scl`/`.udt` changelog tables
    - `CHANGELOG.md`
    - `website/package.json`
-2. Run Section 1 verification and check for accidental personal/PoC strings (`*.home`, LAN IPs, local usernames).
+2. Run Section 1 verification and check for accidental personal/PoC strings (personal hostnames, LAN IPs, local usernames, test tokens).
 3. Fetch remote first in case `README.md` was edited directly on GitHub:
    ```bash
    git fetch origin
