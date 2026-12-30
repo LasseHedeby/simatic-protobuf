@@ -27,11 +27,11 @@ flowchart LR
 
 ### Automated (TIA Portal V20/V21 Openness)
 
-With the Windows `TiaUnitTest` Agent started using `--enable-openness --template-dir <dir>`:
+With the Windows `TiaUnitTest` Agent started using `--enable-openness --template-dir <dir>` (targeting a **standard non-F** template CPU such as `Empty_S7_1500` with **Support simulation during block compilation** enabled — Siemens Openness prohibits downloading fail-safe F-CPU data, and `--plcsim-interface tcpip` preserves TCP/MQTT/HMI simulation):
 
 ```bash
-export TIAUT_AGENT="<windows-agent-host>:50051"
-export TIAUT_AUTH_TOKEN="replace-with-strong-secret"
+export TIAUT_AGENT="tia-agent.example.local:50051"
+export TIAUT_AUTH_TOKEN="<strong-auth-token>"
 export TIAUT_TLS_CA="./certs/agent-ca.pem"
 
 python3 tests/build_vsmc.py --template Empty_S7_1500

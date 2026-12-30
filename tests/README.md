@@ -17,9 +17,11 @@ This directory contains the isolated **TIA Portal / S7-PLCSIM Advanced V8.0+** u
 
 ### 1. Configure Your `TiaUnitTest` Windows Simulation Agent
 
+Ensure your template project on the Windows Agent uses a **standard non-F** CPU (e.g. `Empty_S7_1500`) with **Support simulation during block compilation** enabled (Siemens Openness prohibits downloading fail-safe F-CPU data).
+
 ```bash
-export TIAUT_AGENT="<windows-agent-host>:50051"
-export TIAUT_AUTH_TOKEN="replace-with-strong-secret"
+export TIAUT_AGENT="tia-agent.example.local:50051"
+export TIAUT_AUTH_TOKEN="<strong-auth-token>"
 export TIAUT_TLS_CA="/path/to/agent-ca.pem"
 
 tiaut doctor

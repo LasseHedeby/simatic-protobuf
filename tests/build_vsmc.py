@@ -7,8 +7,8 @@ dependency order so TIA Portal V20/V21 Openness compiles and downloads cleanly
 to S7-PLCSIM Advanced V8.0+.
 
 Usage:
-    export TIAUT_AGENT="<windows-agent-host>:50051"
-    export TIAUT_AUTH_TOKEN="replace-with-secret"
+    export TIAUT_AGENT="tia-agent.example.local:50051"
+    export TIAUT_AUTH_TOKEN="<strong-auth-token>"
     export TIAUT_TLS_CA="./certs/agent-ca.pem"
 
     python3 tests/build_vsmc.py --template Empty_S7_1500
