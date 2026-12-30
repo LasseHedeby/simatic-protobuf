@@ -56,6 +56,7 @@ flowchart LR
 - **[Getting Started](getting-started.md)** — TIA Portal project settings, exact import order, and `Shift+F1` help installation.
 - **[Wire Format & S7-1500 Internals](guides/wire-format.md)** — Base-128 varints, ZigZag signed integers, IEEE 754 endianness, and `String[64]` handling.
 - **[Bytes & Embedded Sub-Messages](guides/embedded-messages.md)** — Bottom-up encoding and zero-copy top-down decoding patterns.
+- **[Unit Testing with TiaUnitTest](guides/unit-testing.md)** — Automated PLCSIM Advanced V8.0+ test harness, Openness VSMC build script, YAML smoke suite, and full `pytest` suite.
 - **[Telemetry Walkthrough](examples/telemetry-walkthrough.md)** — End-to-end nested round-trip example with verified hex wire vectors.
 - **[API Reference](reference/index.md)** — Auto-generated per-block interface, status code, and state-machine documentation.
 - **[Status & Error Codes](reference/status-codes.md)** — Full `PLC-DA014` hex status table and `LProto_typeDiagnostics` troubleshooting.

@@ -13,7 +13,9 @@ UserFiles/
 __pycache__/
 *.py[cod]
 .venv/
+.pytest_cache/
 dist/
+tests/artifacts/
 website/node_modules/
 website/build/
 website/.docusaurus/

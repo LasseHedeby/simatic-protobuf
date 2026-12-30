@@ -326,6 +326,7 @@ def build_manual_pdf(version: str, docs: list[BlockDoc], out_pdf: pathlib.Path, 
         DOCS_ROOT / "getting-started.md",
         DOCS_ROOT / "guides" / "wire-format.md",
         DOCS_ROOT / "guides" / "embedded-messages.md",
+        DOCS_ROOT / "guides" / "unit-testing.md",
         DOCS_ROOT / "examples" / "telemetry-walkthrough.md",
         DOCS_ROOT / "reference" / "status-codes.md",
     ]

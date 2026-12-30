@@ -1,0 +1,287 @@
+FUNCTION_BLOCK "LProtoTestHarness"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR
+    instEncodeMessage : "LProto_EncodeMessage";
+    instDecodeMessage : "LProto_DecodeMessage";
+    instTelemetry : "ExampleTelemetryCodec";
+  END_VAR
+
+  VAR_TEMP
+    tempRunEncodeMsg : Bool;
+    tempRunDecodeMsg : Bool;
+    tempRunTelemetry : Bool;
+  END_VAR
+
+  VAR CONSTANT
+    BLOCK_ID_NONE : UInt := 0;
+    BLOCK_ID_ZIGZAG : UInt := 1;
+    BLOCK_ID_UNZIGZAG : UInt := 2;
+    BLOCK_ID_ENCODE_VARINT : UInt := 3;
+    BLOCK_ID_DECODE_VARINT : UInt := 4;
+    BLOCK_ID_ENCODE_FIXED32 : UInt := 5;
+    BLOCK_ID_DECODE_FIXED32 : UInt := 6;
+    BLOCK_ID_ENCODE_FIXED64 : UInt := 7;
+    BLOCK_ID_DECODE_FIXED64 : UInt := 8;
+    BLOCK_ID_ENCODE_STRING : UInt := 9;
+    BLOCK_ID_DECODE_STRING : UInt := 10;
+    BLOCK_ID_ENCODE_BYTES : UInt := 11;
+    BLOCK_ID_DECODE_BYTES : UInt := 12;
+    BLOCK_ID_SKIP_UNKNOWN : UInt := 13;
+    BLOCK_ID_FIND_FIELD : UInt := 14;
+    BLOCK_ID_ENCODE_FIELD : UInt := 15;
+    BLOCK_ID_DECODE_FIELD : UInt := 16;
+    BLOCK_ID_ENCODE_MESSAGE : UInt := 17;
+    BLOCK_ID_DECODE_MESSAGE : UInt := 18;
+    BLOCK_ID_TELEMETRY_EXAMPLE : UInt := 19;
+    COUNT_INCREMENT : DInt := 1;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             LProtoTestHarness
+    // Comment/Function:  Disposable TiaUnitTest harness dispatching LProto FCs & FBs
+    // Library/Family:    Tests (disposable test harness - never ship in production)
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500 (S7-PLCSIM Advanced V8.0+)
+    // Engineering:       TIA Portal
+    // Restrictions:      OB1 cyclic call via InstLProtoTestHarness; uses LProtoTestControl
+    // Requirements:      LProto library, ExampleTelemetryCodec, LProtoTestControl
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 0.1.6       | 2026-12-30 | L. Hedeby        | Initial TiaUnitTest harness
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization
+    #tempRunEncodeMsg := FALSE;
+    #tempRunDecodeMsg := FALSE;
+    #tempRunTelemetry := FALSE;
+  END_REGION
+
+  REGION Dispatch unit under test
+    CASE "LProtoTestControl".activeBlockId OF
+      #BLOCK_ID_NONE:
+        ; // Idle: wait for test client to configure inputs and select a block
+
+      #BLOCK_ID_ZIGZAG:
+        "LProtoTestControl".prim.outBits64 := "LProto_ConvertZigZag"(
+          value := "LProtoTestControl".prim.inInt64
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_UNZIGZAG:
+        "LProtoTestControl".prim.outInt64 := "LProto_ConvertUnZigZag"(
+          rawBits := "LProtoTestControl".prim.inBits64
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_ENCODE_VARINT:
+        "LProtoTestControl".prim.retStatus := "LProto_EncodeVarint"(
+          rawBits := "LProtoTestControl".prim.inBits64,
+          writeIndex := "LProtoTestControl".prim.writeIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_DECODE_VARINT:
+        "LProtoTestControl".prim.retStatus := "LProto_DecodeVarint"(
+          endIndex := "LProtoTestControl".prim.endIndex,
+          rawBits => "LProtoTestControl".prim.outBits64,
+          readIndex := "LProtoTestControl".prim.readIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_ENCODE_FIXED32:
+        "LProtoTestControl".prim.retStatus := "LProto_EncodeFixed32"(
+          rawBits := "LProtoTestControl".prim.inBits32,
+          writeIndex := "LProtoTestControl".prim.writeIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_DECODE_FIXED32:
+        "LProtoTestControl".prim.retStatus := "LProto_DecodeFixed32"(
+          endIndex := "LProtoTestControl".prim.endIndex,
+          rawBits => "LProtoTestControl".prim.outBits32,
+          readIndex := "LProtoTestControl".prim.readIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_ENCODE_FIXED64:
+        "LProtoTestControl".prim.retStatus := "LProto_EncodeFixed64"(
+          rawBits := "LProtoTestControl".prim.inBits64,
+          writeIndex := "LProtoTestControl".prim.writeIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_DECODE_FIXED64:
+        "LProtoTestControl".prim.retStatus := "LProto_DecodeFixed64"(
+          endIndex := "LProtoTestControl".prim.endIndex,
+          rawBits => "LProtoTestControl".prim.outBits64,
+          readIndex := "LProtoTestControl".prim.readIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_ENCODE_STRING:
+        "LProtoTestControl".prim.retStatus := "LProto_EncodeString"(
+          text := "LProtoTestControl".prim.inText,
+          writeIndex := "LProtoTestControl".prim.writeIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_DECODE_STRING:
+        "LProtoTestControl".prim.retStatus := "LProto_DecodeString"(
+          endIndex := "LProtoTestControl".prim.endIndex,
+          text => "LProtoTestControl".prim.outText,
+          readIndex := "LProtoTestControl".prim.readIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_ENCODE_BYTES:
+        "LProtoTestControl".prim.retStatus := "LProto_EncodeBytes"(
+          sourceOffset := "LProtoTestControl".prim.sourceOffset,
+          byteLength := "LProtoTestControl".prim.byteLength,
+          sourceBuffer := "LProtoTestControl".payloadBuffer,
+          writeIndex := "LProtoTestControl".prim.writeIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_DECODE_BYTES:
+        "LProtoTestControl".prim.retStatus := "LProto_DecodeBytes"(
+          endIndex := "LProtoTestControl".prim.endIndex,
+          bytesOffset => "LProtoTestControl".prim.outBytesOffset,
+          bytesLength => "LProtoTestControl".prim.outBytesLength,
+          readIndex := "LProtoTestControl".prim.readIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_SKIP_UNKNOWN:
+        "LProtoTestControl".prim.retStatus := "LProto_SkipUnknownField"(
+          wireType := "LProtoTestControl".prim.wireType,
+          endIndex := "LProtoTestControl".prim.endIndex,
+          readIndex := "LProtoTestControl".prim.readIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_FIND_FIELD:
+        "LProtoTestControl".prim.outFieldIndex := "LProto_FindFieldIndex"(
+          fieldNumber := "LProtoTestControl".prim.fieldNumber,
+          fieldCount := "LProtoTestControl".prim.fieldCount,
+          isFound => "LProtoTestControl".prim.outIsFound,
+          fields := "LProtoTestControl".fields
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_ENCODE_FIELD:
+        "LProtoTestControl".prim.retStatus := "LProto_EncodeField"(
+          field := "LProtoTestControl".singleField,
+          includeDefaults := "LProtoTestControl".prim.includeDefaults,
+          payloadBuffer := "LProtoTestControl".payloadBuffer,
+          writeIndex := "LProtoTestControl".prim.writeIndex,
+          buffer := "LProtoTestControl".buffer
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_DECODE_FIELD:
+        "LProtoTestControl".prim.retStatus := "LProto_DecodeField"(
+          fieldCount := "LProtoTestControl".prim.fieldCount,
+          endIndex := "LProtoTestControl".prim.endIndex,
+          allowUnknownFields := "LProtoTestControl".prim.allowUnknownFields,
+          wasDecoded => "LProtoTestControl".prim.outWasDecoded,
+          wasUnknown => "LProtoTestControl".prim.outWasUnknown,
+          readIndex := "LProtoTestControl".prim.readIndex,
+          buffer := "LProtoTestControl".buffer,
+          fields := "LProtoTestControl".fields
+        );
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_ENCODE_MESSAGE:
+        #tempRunEncodeMsg := "LProtoTestControl".encodeMsg.execute;
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_DECODE_MESSAGE:
+        #tempRunDecodeMsg := "LProtoTestControl".decodeMsg.execute;
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      #BLOCK_ID_TELEMETRY_EXAMPLE:
+        #tempRunTelemetry := "LProtoTestControl".telemetry.execute;
+        "LProtoTestControl".callCount := "LProtoTestControl".callCount + #COUNT_INCREMENT;
+
+      ELSE
+        ; // Unknown activeBlockId: intentionally do nothing (PLC-DA017)
+    END_CASE;
+  END_REGION
+
+  REGION Sub-block calls
+    // Multi-instance async FBs called unconditionally every scan so execute R_TRIG edges reset (CC015)
+    #instEncodeMessage(
+      execute := #tempRunEncodeMsg,
+      fieldCount := "LProtoTestControl".encodeMsg.fieldCount,
+      includeDefaults := "LProtoTestControl".encodeMsg.includeDefaults,
+      fieldsPerCycle := "LProtoTestControl".encodeMsg.fieldsPerCycle,
+      done => "LProtoTestControl".encodeMsg.done,
+      busy => "LProtoTestControl".encodeMsg.busy,
+      error => "LProtoTestControl".encodeMsg.error,
+      status => "LProtoTestControl".encodeMsg.status,
+      encodedLength => "LProtoTestControl".encodeMsg.encodedLength,
+      diagnostics => "LProtoTestControl".encodeMsg.diagnostics,
+      fields := "LProtoTestControl".fields,
+      payloadBuffer := "LProtoTestControl".payloadBuffer,
+      buffer := "LProtoTestControl".buffer
+    );
+
+    #instDecodeMessage(
+      execute := #tempRunDecodeMsg,
+      startOffset := "LProtoTestControl".decodeMsg.startOffset,
+      messageLength := "LProtoTestControl".decodeMsg.messageLength,
+      fieldCount := "LProtoTestControl".decodeMsg.fieldCount,
+      allowUnknownFields := "LProtoTestControl".decodeMsg.allowUnknownFields,
+      fieldsPerCycle := "LProtoTestControl".decodeMsg.fieldsPerCycle,
+      done => "LProtoTestControl".decodeMsg.done,
+      busy => "LProtoTestControl".decodeMsg.busy,
+      error => "LProtoTestControl".decodeMsg.error,
+      status => "LProtoTestControl".decodeMsg.status,
+      decodedFieldCount => "LProtoTestControl".decodeMsg.decodedFieldCount,
+      unknownFieldCount => "LProtoTestControl".decodeMsg.unknownFieldCount,
+      diagnostics => "LProtoTestControl".decodeMsg.diagnostics,
+      buffer := "LProtoTestControl".buffer,
+      fields := "LProtoTestControl".fields
+    );
+
+    #instTelemetry(
+      execute := #tempRunTelemetry,
+      timestampMs := "LProtoTestControl".telemetry.timestampMs,
+      stationId := "LProtoTestControl".telemetry.stationId,
+      temperatureC := "LProtoTestControl".telemetry.temperatureC,
+      isSensorValid := "LProtoTestControl".telemetry.isSensorValid,
+      deltaCounts := "LProtoTestControl".telemetry.deltaCounts,
+      done => "LProtoTestControl".telemetry.done,
+      busy => "LProtoTestControl".telemetry.busy,
+      error => "LProtoTestControl".telemetry.error,
+      status => "LProtoTestControl".telemetry.status,
+      encodedLength => "LProtoTestControl".telemetry.encodedLength,
+      decodedTimestamp => "LProtoTestControl".telemetry.decodedTimestamp,
+      decodedStation => "LProtoTestControl".telemetry.decodedStation,
+      decodedTempC => "LProtoTestControl".telemetry.decodedTempC,
+      decodedSensorOk => "LProtoTestControl".telemetry.decodedSensorOk,
+      decodedDelta => "LProtoTestControl".telemetry.decodedDelta,
+      hasReading => "LProtoTestControl".telemetry.hasReading,
+      diagnostics => "LProtoTestControl".telemetry.diagnostics
+    );
+  END_REGION
+END_FUNCTION_BLOCK

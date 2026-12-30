@@ -1,0 +1,89 @@
+DATA_BLOCK "LProtoTestControl"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+  STRUCT
+    activeBlockId : UInt := 0;
+    callCount : DInt := 0;
+    buffer : Array[0..127] OF Byte;
+    payloadBuffer : Array[0..63] OF Byte;
+    fields : Array[0..7] OF "LProto_typeField";
+    singleField : "LProto_typeField";
+    prim : STRUCT
+      inInt64 : LInt;
+      inBits32 : DWord;
+      inBits64 : LWord;
+      inText : String[64];
+      writeIndex : DInt;
+      readIndex : DInt;
+      endIndex : DInt;
+      sourceOffset : DInt;
+      byteLength : DInt;
+      wireType : USInt;
+      fieldNumber : DInt;
+      fieldCount : DInt;
+      includeDefaults : Bool;
+      allowUnknownFields : Bool := TRUE;
+      outInt64 : LInt;
+      outBits32 : DWord;
+      outBits64 : LWord;
+      outText : String[64];
+      outBytesOffset : DInt;
+      outBytesLength : DInt;
+      outIsFound : Bool;
+      outFieldIndex : DInt;
+      outWasDecoded : Bool;
+      outWasUnknown : Bool;
+      retStatus : Word;
+    END_STRUCT;
+    encodeMsg : STRUCT
+      execute : Bool;
+      fieldCount : DInt;
+      includeDefaults : Bool;
+      fieldsPerCycle : DInt := 16;
+      done : Bool;
+      busy : Bool;
+      error : Bool;
+      status : Word := 16#7000;
+      encodedLength : DInt;
+      diagnostics : "LProto_typeDiagnostics";
+    END_STRUCT;
+    decodeMsg : STRUCT
+      execute : Bool;
+      startOffset : DInt;
+      messageLength : DInt;
+      fieldCount : DInt;
+      allowUnknownFields : Bool := TRUE;
+      fieldsPerCycle : DInt := 16;
+      done : Bool;
+      busy : Bool;
+      error : Bool;
+      status : Word := 16#7000;
+      decodedFieldCount : DInt;
+      unknownFieldCount : DInt;
+      diagnostics : "LProto_typeDiagnostics";
+    END_STRUCT;
+    telemetry : STRUCT
+      execute : Bool;
+      timestampMs : ULInt;
+      stationId : String[64];
+      temperatureC : Real;
+      isSensorValid : Bool;
+      deltaCounts : LInt;
+      done : Bool;
+      busy : Bool;
+      error : Bool;
+      status : Word := 16#7000;
+      encodedLength : DInt;
+      decodedTimestamp : ULInt;
+      decodedStation : String[64];
+      decodedTempC : Real;
+      decodedSensorOk : Bool;
+      decodedDelta : LInt;
+      hasReading : Bool;
+      diagnostics : "LProto_typeDiagnostics";
+    END_STRUCT;
+  END_STRUCT;
+
+BEGIN
+END_DATA_BLOCK

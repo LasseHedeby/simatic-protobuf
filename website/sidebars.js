@@ -12,6 +12,7 @@ const sidebars = {
       items: [
         'guides/wire-format',
         'guides/embedded-messages',
+        'guides/unit-testing',
         'examples/telemetry-walkthrough',
       ],
     },

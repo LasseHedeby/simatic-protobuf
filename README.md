@@ -50,6 +50,11 @@ simatic-protobuf/
 ├── examples/
 │   ├── telemetry.proto            # Sample proto3 schema with nested sub-message & bytes
 │   └── ExampleTelemetryCodec.scl  # Standalone TIA Portal round-trip demo FB
+├── tests/
+│   ├── harness/                   # Disposable TIA Portal SCL/DB harness for TiaUnitTest
+│   ├── build_vsmc.py              # Automated Openness VSMC builder (topological import order)
+│   ├── test_lproto_smoke.tiaut.yaml # Declarative YAML smoke suite (tiaut run)
+│   └── test_lproto_unit.py        # Full pytest-tiaut unit & integration test suite
 ├── tools/
 │   ├── check_scl_style.py     # Automated SIMATIC SCL compliance linter (run in CI)
 │   ├── generate_docs.py       # Extracts API reference Markdown & SVG schematics from .scl/.udt
@@ -95,6 +100,7 @@ simatic-protobuf/
    2. `src/LProto/02_Encoder/*.scl` (generate `LProto_ConvertZigZag`, `LProto_EncodeVarint`, `LProto_EncodeFixed32`, `LProto_EncodeFixed64`, `LProto_EncodeString`, `LProto_EncodeBytes`, then `LProto_EncodeField`, then `LProto_EncodeMessage`).
    3. `src/LProto/03_Decoder/*.scl` (generate `LProto_ConvertUnZigZag`, `LProto_DecodeVarint`, `LProto_DecodeFixed32`, `LProto_DecodeFixed64`, `LProto_DecodeBytes`, `LProto_DecodeString`, `LProto_SkipUnknownField`, `LProto_FindFieldIndex`, then `LProto_DecodeField`, then `LProto_DecodeMessage`).
 3. *(Optional)* Import `examples/ExampleTelemetryCodec.scl` to test a full nested encode + decode round-trip in PLCSIM / PLCSIM Advanced.
+4. *(Optional)* Run automated unit tests against S7-PLCSIM Advanced V8.0+ with [**TiaUnitTest**](https://github.com/LasseHedeby/TiaUnitTest) — see [`tests/README.md`](tests/README.md).
 
 ---
 

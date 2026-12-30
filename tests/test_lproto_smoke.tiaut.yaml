@@ -1,0 +1,141 @@
+schema_version: 1
+suite: LProtoSmokeTests
+
+target:
+  vsmc: ./artifacts/lproto_test.vsmc.zip
+  cpu_type: S7_1500
+  dbs: ["LProtoTestControl"]
+  include_non_hmi_tags: true
+  reset_between_tests: snapshot_restore
+
+vars:
+  block_id: '"LProtoTestControl".activeBlockId'
+  in_int64: '"LProtoTestControl".prim.inInt64'
+  out_int64: '"LProtoTestControl".prim.outInt64'
+  in_bits32: '"LProtoTestControl".prim.inBits32'
+  out_bits32: '"LProtoTestControl".prim.outBits32'
+  in_bits64: '"LProtoTestControl".prim.inBits64'
+  out_bits64: '"LProtoTestControl".prim.outBits64'
+  write_idx: '"LProtoTestControl".prim.writeIndex'
+  read_idx: '"LProtoTestControl".prim.readIndex'
+  end_idx: '"LProtoTestControl".prim.endIndex'
+  ret_status: '"LProtoTestControl".prim.retStatus'
+  buf0: '"LProtoTestControl".buffer[0]'
+  buf1: '"LProtoTestControl".buffer[1]'
+  buf2: '"LProtoTestControl".buffer[2]'
+  buf3: '"LProtoTestControl".buffer[3]'
+  tel_exec: '"LProtoTestControl".telemetry.execute'
+  tel_ts: '"LProtoTestControl".telemetry.timestampMs'
+  tel_station: '"LProtoTestControl".telemetry.stationId'
+  tel_temp: '"LProtoTestControl".telemetry.temperatureC'
+  tel_valid: '"LProtoTestControl".telemetry.isSensorValid'
+  tel_delta: '"LProtoTestControl".telemetry.deltaCounts'
+  tel_done: '"LProtoTestControl".telemetry.done'
+  tel_error: '"LProtoTestControl".telemetry.error'
+  tel_status: '"LProtoTestControl".telemetry.status'
+  tel_len: '"LProtoTestControl".telemetry.encodedLength'
+  tel_out_ts: '"LProtoTestControl".telemetry.decodedTimestamp'
+  tel_out_station: '"LProtoTestControl".telemetry.decodedStation'
+  tel_out_temp: '"LProtoTestControl".telemetry.decodedTempC'
+  tel_out_valid: '"LProtoTestControl".telemetry.decodedSensorOk'
+  tel_out_delta: '"LProtoTestControl".telemetry.decodedDelta'
+  tel_has_reading: '"LProtoTestControl".telemetry.hasReading'
+
+tests:
+  - name: "ZigZag encodes -42 to 83 and UnZigZag restores -42"
+    tags: ["smoke", "primitives"]
+    steps:
+      - description: "Run LProto_ConvertZigZag(-42)"
+        write:
+          $block_id: 1
+          $in_int64: -42
+        run_cycles: 1
+        assert:
+          $out_bits64: 83
+
+      - description: "Run LProto_ConvertUnZigZag(83)"
+        write:
+          $block_id: 2
+          $in_bits64: 83
+        run_cycles: 1
+        assert:
+          $out_int64: -42
+
+  - name: "Varint encodes canonical proto3 value 150 to [0x96, 0x01] and decodes back"
+    tags: ["smoke", "primitives"]
+    steps:
+      - description: "Encode varint 150 at writeIndex = 0"
+        write:
+          $block_id: 3
+          $in_bits64: 150
+          $write_idx: 0
+        run_cycles: 1
+        assert:
+          $ret_status: 0
+          $write_idx: 2
+          $buf0: 150
+          $buf1: 1
+
+      - description: "Decode varint from buffer[0..1]"
+        write:
+          $block_id: 4
+          $read_idx: 0
+          $end_idx: 1
+        run_cycles: 1
+        assert:
+          $ret_status: 0
+          $read_idx: 2
+          $out_bits64: 150
+
+  - name: "Fixed32 encodes IEEE 754 23.5 (0x41BC0000) in little-endian wire order"
+    tags: ["smoke", "primitives"]
+    steps:
+      - description: "Encode Fixed32 0x41BC0000 (1102839808)"
+        write:
+          $block_id: 5
+          $in_bits32: 1102839808
+          $write_idx: 0
+        run_cycles: 1
+        assert:
+          $ret_status: 0
+          $write_idx: 4
+          $buf0: 0
+          $buf1: 0
+          $buf2: 188
+          $buf3: 65
+
+      - description: "Decode Fixed32 back to 0x41BC0000"
+        write:
+          $block_id: 6
+          $read_idx: 0
+          $end_idx: 3
+        run_cycles: 1
+        assert:
+          $ret_status: 0
+          $read_idx: 4
+          $out_bits32: 1102839808
+
+  - name: "ExampleTelemetryCodec completes nested sub-message round-trip"
+    tags: ["smoke", "integration"]
+    steps:
+      - description: "Trigger nested encode + zero-copy decode round-trip"
+        write:
+          $block_id: 19
+          $tel_exec: true
+          $tel_ts: 1735120000
+          $tel_station: "LINE-01"
+          $tel_temp: 23.5
+          $tel_valid: true
+          $tel_delta: -42
+        run_cycles: 12
+        assert:
+          $tel_done: true
+          $tel_error: false
+          $tel_status: 0
+          $tel_len: 30
+          $tel_out_ts: 1735120000
+          $tel_out_station: "LINE-01"
+          $tel_out_temp: { approx: 23.5, abs_tol: 0.001 }
+          $tel_out_valid: true
+          $tel_out_delta: -42
+          $tel_has_reading: true

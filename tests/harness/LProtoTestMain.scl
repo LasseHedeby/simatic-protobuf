@@ -1,0 +1,28 @@
+ORGANIZATION_BLOCK "Main"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright Lasse Hamer Hedeby 2026 (MIT License)
+    //-----------------------------------------------------------------------
+    // Title:             Main
+    // Comment/Function:  Disposable TiaUnitTest OB1 calling InstLProtoTestHarness
+    // Library/Family:    Tests (disposable test OB1 - never ship in production)
+    // Author:            Lasse Hamer Hedeby
+    // Tested on System:  SIMATIC S7-1500 (S7-PLCSIM Advanced V8.0+)
+    // Engineering:       TIA Portal
+    // Restrictions:      PLCSIM Advanced unit test project only
+    // Requirements:      LProtoTestHarness, InstLProtoTestHarness
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 0.1.6       | 2026-12-30 | L. Hedeby        | Initial TiaUnitTest OB1
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Execute test harness
+    "InstLProtoTestHarness"();
+  END_REGION
+END_ORGANIZATION_BLOCK

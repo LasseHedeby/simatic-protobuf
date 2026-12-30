@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run SIMATIC SCL style & Clean Code check
-        run: python3 tools/check_scl_style.py src/ examples/
+        run: python3 tools/check_scl_style.py src/ examples/ tests/harness/
 
       - name: Verify API reference docs are in sync with src/LProto/
         run: python3 tools/generate_docs.py --check

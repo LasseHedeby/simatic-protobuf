@@ -20,7 +20,7 @@ import pathlib
 import re
 import sys
 
-SUPPORTED_EXTS = {".scl", ".udt"}
+SUPPORTED_EXTS = {".scl", ".udt", ".db"}
 LEGACY_PREFIX_RE = re.compile(r"^(FB|FC|DB)(_|[A-Z])")
 HUNGARIAN_RE = re.compile(r"^(bo|r32|r64|i16|i32|u16|u32|ibo|qbo|dw|str)[A-Z]")
 NEG_BOOL_RE = re.compile(r"^(isNot|not[A-Z]|no(Error|Fault|Alarm|Ready)|disable[A-Z]|prevent[A-Z])")
